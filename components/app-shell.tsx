@@ -192,7 +192,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <main className={isMessagesPage
             ? 'flex min-h-0 w-full flex-1 overflow-hidden'
             : 'mx-auto w-full max-w-7xl flex-1 px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-8 sm:px-6 lg:pb-12 lg:py-12'}>
-            {!isMessagesPage && (
+            {!isMessagesPage && pathname !== '/' && (
               <div className="mb-4">
                 <BackButton fallbackHref="/" />
               </div>
