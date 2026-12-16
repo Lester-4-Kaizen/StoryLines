@@ -4,9 +4,6 @@ const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
   : null
 
 const nextConfig = {
-  typescript: {
-    ignoreBuildErrors: true,
-  },
   images: {
     remotePatterns: [
       {
