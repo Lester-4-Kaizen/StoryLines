@@ -21,11 +21,11 @@ In **Vercel Dashboard → StoryLines → Settings → Environment Variables**, s
 
 In **Supabase → Authentication → URL Configuration**:
 
-- Set **Site URL** to `https://story-lines-evangelista.vercel.app`.
+- Set **Site URL** to `https://story-lines.vercel.app`.
 - Add these **Redirect URLs**:
   - `http://localhost:3000/auth/callback`
-  - `https://story-lines-evangelista.vercel.app/auth/callback`
-  - `https://*.vercel.app/auth/callback` for Vercel preview deployments. If your Vercel project uses a custom preview domain, add that exact callback URL too.
+  - `https://story-lines.vercel.app/auth/callback`
+  - `https://story-lines-*-evangelista.vercel.app/auth/callback` for Vercel preview deployments. Don't use `https://*.vercel.app`, because it also matches other people's sites. If your Vercel project uses a custom preview domain, add that exact callback URL too.
 
 For a local-only project, set the Site URL to `http://localhost:3000` while developing. Keep the production URL as the Site URL in the production Supabase project.
 
