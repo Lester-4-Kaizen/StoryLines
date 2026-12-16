@@ -288,7 +288,7 @@ function describeMessageError(error: unknown, fallback: string) {
       return 'A messaging database function is missing. Apply migrations 20261025000400 through 20261025000900, 20261025001200_chapter_discussions_chat_unsend_and_reader_position.sql, 20261027000600_blocked_account_visibility_and_shared_chat_customization.sql, and 20261027001000_message_report_abuse_controls.sql in Supabase.'
     }
     if (error.code === '42501') {
-      return 'Supabase denied this message action. Apply migrations 20261025000400 through 20261025000800, then sign in again.'
+      return 'You can’t do this in this chat right now. Refresh the page and try again.'
     }
     if (error.code === '42P17') {
       return 'The direct-message database policy is recursive. Apply migration 20261025000300 in Supabase to fix it.'
