@@ -4,6 +4,7 @@ import Image from 'next/image'
 import { useState, type FormEvent } from 'react'
 import { Bookmark, Check, Heart, MessageCircle, MoreHorizontal, PenLine, Share2, Trash2, X } from 'lucide-react'
 import { isSupabaseStorageImage } from '@/lib/is-supabase-storage-image'
+import { getOptionalUser } from '@/lib/auth/optional-user'
 import { getSupabaseClient } from '@/lib/supabase'
 import { getErrorMessage } from '@/lib/error-message'
 import { ContentReportMenuItem } from '@/components/shared/content-report-menu-item'
@@ -100,14 +101,13 @@ export function ProfilePostCard({
       if (profileError) throw profileError
       const profileById = new Map((profiles ?? []).map((profile) => [profile.id, profile]))
       const commentIds = (data ?? []).map((comment) => comment.id)
-      const [{ data: counts, error: countsError }, { data: { user }, error: userError }] = await Promise.all([
+      const [{ data: counts, error: countsError }, user] = await Promise.all([
         commentIds.length
           ? supabase.rpc('get_community_comment_reaction_counts', { comment_ids: commentIds })
           : Promise.resolve({ data: [], error: null }),
-        supabase.auth.getUser(),
+        getOptionalUser(supabase),
       ])
       if (countsError) throw countsError
-      if (userError) throw userError
       const { data: myReactions, error: reactionsError } = user && commentIds.length
         ? await supabase.from('community_comment_reactions').select('comment_id, reaction').eq('user_id', user.id).in('comment_id', commentIds)
         : { data: [], error: null }

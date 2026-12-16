@@ -1,3 +1,5 @@
+import { getOptionalUser } from '@/lib/auth/optional-user'
+import { isUuid } from '@/lib/is-uuid'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
 import { normalizeWorkLanguage, normalizeWritingLanguages } from '@/lib/work-taxonomy'
@@ -198,12 +200,12 @@ export async function getProfilePageData(profileId?: string): Promise<ProfilePag
   if (!isSupabaseConfigured) {
     return emptyProfilePageData('Hindi pa naka-configure ang profile database.')
   }
+  // No profile and no error tells the public page to show "not found".
+  if (profileId !== undefined && !isUuid(profileId)) return emptyProfilePageData()
 
   const supabase = await createSupabaseServerClient()
   try {
-    const { data: userResult, error: userError } = await supabase.auth.getUser()
-    if (userError) throw userError
-    const currentUserId = userResult.user?.id ?? null
+    const currentUserId = (await getOptionalUser(supabase))?.id ?? null
     const targetId = profileId ?? currentUserId
     if (!targetId) return { ...emptyProfilePageData(), currentUserId }
 
@@ -268,7 +270,7 @@ export async function getProfilePageData(profileId?: string): Promise<ProfilePag
       ])
 
     if (profileResult.error) throw profileResult.error
-    if (!profileResult.data) return { ...emptyProfilePageData('Hindi makita ang profile na ito.'), currentUserId }
+    if (!profileResult.data) return { ...emptyProfilePageData(), currentUserId }
     if (postsResult.error) throw postsResult.error
     if (storyWorksResult.error) throw storyWorksResult.error
     if (comicWorksResult.error) throw comicWorksResult.error

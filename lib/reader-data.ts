@@ -1,3 +1,5 @@
+import { getOptionalUser } from '@/lib/auth/optional-user'
+import { isUuid } from '@/lib/is-uuid'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
 import { normalizeWorkLanguage } from '@/lib/work-taxonomy'
@@ -77,11 +79,13 @@ function readerLoadError(error: unknown) {
 
 export async function getReaderPageData(workId: string, requestedChapter: number): Promise<ReaderPageData> {
   if (!isSupabaseConfigured) return emptyReaderPageData('Hindi pa naka-configure ang reader database.')
+  // No work and no error tells the page to show "not found".
+  if (!isUuid(workId)) return emptyReaderPageData()
 
   const supabase = await createSupabaseServerClient()
   try {
-    const [{ data: userResult, error: userError }, workResult] = await Promise.all([
-      supabase.auth.getUser(),
+    const [user, workResult] = await Promise.all([
+      getOptionalUser(supabase),
       supabase
         .from('creator_works')
         .select('id, author_id, title, type, synopsis, genre, language, status, cover_image_url, author_note, comic_reading_direction, comic_reader_background, comic_page_spacing')
@@ -90,9 +94,8 @@ export async function getReaderPageData(workId: string, requestedChapter: number
         .neq('status', 'Draft')
         .maybeSingle(),
     ])
-    if (userError) throw userError
     if (workResult.error) throw workResult.error
-    if (!workResult.data) return emptyReaderPageData('Hindi makita ang nailathalang gawa na ito.')
+    if (!workResult.data) return emptyReaderPageData()
 
     const [{ data: chapterRows, error: chapterError }, { data: comicPageRows, error: comicPageError }, { data: author, error: authorError }] = await Promise.all([
       supabase
@@ -119,7 +122,7 @@ export async function getReaderPageData(workId: string, requestedChapter: number
     if (comicPageError) throw comicPageError
     if (authorError) throw authorError
 
-    const currentUserId = userResult.user?.id ?? null
+    const currentUserId = user?.id ?? null
     let isSaved = false
     let viewCount = 0
     let likeCount = 0
