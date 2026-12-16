@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
+import { isAccountActive } from './account-status.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -204,6 +205,24 @@ Deno.serve(async (request: Request) => {
       error: 'Account reset is not configured. Set the Supabase anon key for this Edge Function and retry.',
     }, 503)
   }
+
+  // The database refuses a reset for suspended and banned accounts, but only after the
+  // files below are gone. Check first, so nothing is removed for a reset that can't finish.
+  if (action === 'reset') {
+    const { data: profile, error: profileError } = await admin
+      .from('profiles')
+      .select('account_status, suspended_until')
+      .eq('id', userId)
+      .maybeSingle()
+    if (profileError) {
+      console.error('Could not check the account status before a reset', { userId, message: profileError.message })
+      return jsonResponse({ error: 'We could not check your account, so nothing was changed. Try again later.' }, 503)
+    }
+    if (!isAccountActive(profile)) {
+      return jsonResponse({ error: 'You can’t reset your account while it is suspended or banned. Nothing was changed.' }, 403)
+    }
+  }
+
   let mediaCleanupStarted = false
 
   try {
