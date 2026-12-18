@@ -15105,6 +15105,536 @@ span.profile-link {
 }
 
 /* ------------------------------------------------------------------
+   Chapter editor on phones (640px and narrower): full-screen writing.
+   The editor's own top bar and tools bar replace the site's bars, and
+   the sidebars open as bottom sheets from the tools bar.
+   ------------------------------------------------------------------ */
+
+/* Touch screens have no keyboard shortcuts to show */
+@media (hover: none) {
+  .editor-toolbar > .editor-tool[aria-label='Keyboard shortcuts'],
+  .editor-status > button,
+  .editor-status > span[aria-hidden='true'] {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  body:has(.editor-page) {
+    --editor-tools-height: calc(62px + max(8px, env(safe-area-inset-bottom)));
+    --editor-format-height: 57px;
+    background: var(--sl-surface);
+  }
+
+  body:has(.editor-page) :is(.sl-header, .mobile-bottom-nav) {
+    display: none;
+  }
+
+  /* The fixed toolbars cover the bottom of the page, so the page ends above them */
+  body:has(.editor-tools) {
+    padding-bottom: calc(var(--editor-tools-height) + var(--editor-format-height));
+  }
+
+  main:has(.editor-page) {
+    max-width: none;
+    padding: 0;
+  }
+
+  .sl-page:has(> .editor-page) {
+    background: var(--sl-surface);
+  }
+
+  /* The page scrolls, so back-to-top stays, lifted above both toolbars */
+  body:has(.editor-tools) .back-to-top {
+    bottom: calc(var(--editor-tools-height) + 68px);
+  }
+
+  .editor-page {
+    gap: 0;
+    padding-top: 0;
+  }
+
+  /* Top bar: back button, titles in the middle, Save draft and Publish on the right */
+  .editor-bar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    grid-template-areas:
+      'back title actions'
+      'back chapter chapter'
+      '. saved saved';
+    align-items: center;
+    gap: 0 8px;
+    border: 0;
+    border-bottom: 1px solid var(--sl-border);
+    border-radius: 0;
+    background: var(--sl-bar-bg);
+    padding: calc(8px + env(safe-area-inset-top)) 12px 8px;
+    box-shadow: none;
+  }
+
+  .editor-bar > .editor-icon-btn-square,
+  .editor-bar-actions > :not(.editor-bar-save),
+  .editor-publish-more,
+  .editor-publish-menu {
+    display: none;
+  }
+
+  .editor-back {
+    grid-area: back;
+    width: 44px;
+    height: 44px;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--sl-bg);
+    padding: 0;
+    color: var(--sl-text);
+  }
+
+  .editor-back svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* Kept for screen readers as the button's name */
+  .editor-back-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .editor-bar-title {
+    grid-area: title;
+    max-width: none;
+    color: var(--sl-text-muted);
+    font-family: var(--sl-font-body);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  .editor-bar-chapter {
+    display: flex;
+    min-width: 0;
+    grid-area: chapter;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .editor-chapter-picker {
+    min-width: 0;
+  }
+
+  /* Stays 16px so iOS does not zoom in when the menu opens */
+  .editor-chapter-picker select {
+    max-width: 100%;
+    min-height: 28px;
+    background: transparent;
+    padding: 0 22px 0 0;
+    font-size: 16px;
+  }
+
+  .editor-chapter-picker svg {
+    right: 4px;
+  }
+
+  .editor-bar-chapter > .studio-pill {
+    flex-shrink: 0;
+  }
+
+  .editor-bar-chapter > .studio-pill-ongoing {
+    border-color: var(--sl-sun-border);
+    background: var(--sl-sun-soft);
+    color: var(--sl-sun-ink);
+  }
+
+  .editor-saved {
+    grid-area: saved;
+    min-width: 0;
+    margin-top: 2px;
+    font-size: 11px;
+  }
+
+  .editor-saved-dot {
+    width: 6px;
+    height: 6px;
+  }
+
+  .editor-bar-save {
+    grid-area: actions;
+    gap: 6px;
+  }
+
+  .editor-bar-save .studio-btn {
+    min-height: 40px;
+    padding-inline: 12px;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .editor-bar-save .studio-btn svg {
+    display: none;
+  }
+
+  .editor-publish-main {
+    min-height: 40px;
+    border-radius: var(--sl-radius-pill);
+    padding: 0 14px;
+    font-size: 13px;
+  }
+
+  /* Writing area: the paper fills the screen */
+  .editor-grid {
+    display: block;
+  }
+
+  .editor-side:not(.editor-sheet) {
+    display: none;
+  }
+
+  .editor-main {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .editor-paper {
+    max-width: none;
+    border: 0;
+    border-radius: 0;
+    padding: 20px 20px 8px;
+    box-shadow: none;
+  }
+
+  /* Element and classes, so this wins over the 16px phone rule for every input */
+  .editor-paper input.editor-title {
+    border: 0;
+    font-size: 28px;
+  }
+
+  .editor-paper.bg-card textarea::placeholder {
+    color: var(--sl-text-muted-2);
+    opacity: 1;
+  }
+
+  /* An empty author's note shows as a dashed pill; tapping it opens the field */
+  .editor-paper-note:not(:focus-within):has(textarea:placeholder-shown) {
+    position: relative;
+    border-top: 0;
+  }
+
+  .editor-paper-note:not(:focus-within):has(textarea:placeholder-shown) .flow-label-row {
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    border: 1.5px dashed var(--sl-dash);
+    border-radius: var(--sl-radius-pill);
+    padding: 0 18px;
+  }
+
+  .editor-paper-note:not(:focus-within):has(textarea:placeholder-shown) .flow-count {
+    display: none;
+  }
+
+  .editor-paper-note:not(:focus-within):has(textarea:placeholder-shown) textarea {
+    position: absolute;
+    inset: 18px 0 0;
+    min-height: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .editor-status {
+    order: 1;
+    justify-content: flex-start;
+    margin: 8px 0 16px;
+    padding: 0 20px;
+  }
+
+  /* Formatting toolbar: one scrolling row pinned right on top of the tools bar */
+  .editor-toolbar {
+    position: fixed;
+    right: 0;
+    bottom: var(--editor-tools-height);
+    left: 0;
+    z-index: 39;
+    height: var(--editor-format-height);
+    width: auto;
+    max-width: none;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    margin: 0;
+    overflow-x: auto;
+    border-width: 1px 0 0;
+    border-radius: 0;
+    padding: 8px 12px;
+    box-shadow: none;
+    scrollbar-width: none;
+  }
+
+  /* Right-edge fade into the toolbar's own colour, so more buttons read as scrollable.
+     It stays pinned to the edge while the buttons scroll under it. */
+  .editor-toolbar::after {
+    position: sticky;
+    right: -12px;
+    width: 36px;
+    align-self: stretch;
+    flex-shrink: 0;
+    margin-block: -8px;
+    background: linear-gradient(to right, transparent, var(--sl-narra));
+    content: '';
+    pointer-events: none;
+  }
+
+  .editor-toolbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .editor-toolbar > * {
+    flex-shrink: 0;
+  }
+
+  .editor-tool {
+    min-width: 40px;
+    height: 40px;
+  }
+
+  .editor-block-type select {
+    min-height: 40px;
+  }
+
+  /* Tools bar */
+  /* A fixed height, so the formatting toolbar sits exactly on top of it */
+  .editor-tools {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 40;
+    display: grid;
+    height: var(--editor-tools-height);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: start;
+    border-top: 1px solid var(--sl-border);
+    background: var(--sl-bar-bg);
+    padding: 6px 4px max(8px, env(safe-area-inset-bottom));
+    box-shadow: var(--sl-shadow-bar);
+  }
+
+  .editor-tools-item {
+    display: flex;
+    min-height: 48px;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    border-radius: 12px;
+    color: var(--sl-text-muted);
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+  }
+
+  .editor-tools-icon {
+    display: flex;
+    width: 44px;
+    height: 26px;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--sl-radius-pill);
+  }
+
+  .editor-tools-icon svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .editor-tools-item:is([aria-expanded='true'], [aria-pressed='true']) {
+    color: var(--sl-terracotta-hover);
+    font-weight: 700;
+  }
+
+  .editor-tools-item:is([aria-expanded='true'], [aria-pressed='true']) .editor-tools-icon {
+    background: var(--sl-terracotta-soft);
+  }
+
+  .editor-tools-item:focus-visible {
+    outline: 3px solid var(--sl-focus);
+    outline-offset: -2px;
+  }
+
+  /* Bottom sheets: the sidebars, opened from the tools bar */
+  .editor-sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: var(--sl-modal-scrim);
+    animation: editor-sheet-fade .18s ease-out;
+  }
+
+  .editor-side.editor-sheet {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 61;
+    display: flex;
+    max-height: 78dvh;
+    flex-direction: column;
+    gap: 16px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: 24px 24px 0 0;
+    background: var(--sl-banig) top / 100% 5px no-repeat, var(--sl-surface);
+    padding: 5px 16px max(20px, env(safe-area-inset-bottom));
+    box-shadow: var(--sl-shadow-modal);
+    animation: modal-rise .18s ease-out;
+  }
+
+  .editor-sheet-bar {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    padding-top: 6px;
+  }
+
+  .editor-sheet-handle {
+    grid-column: 2;
+    width: 44px;
+    height: 5px;
+    border-radius: var(--sl-radius-pill);
+    background: var(--sl-dash);
+  }
+
+  .editor-sheet-bar .round-btn {
+    grid-column: 3;
+    justify-self: end;
+  }
+
+  .editor-sheet .editor-side-card {
+    border: 0;
+    background: transparent;
+    padding: 0;
+    box-shadow: none;
+  }
+
+  .editor-sheet .editor-details {
+    display: none;
+  }
+
+  .editor-sheet .editor-card-head .studio-label {
+    color: var(--sl-terracotta-text);
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .16em;
+  }
+
+  /* Chapter rows get a number tile */
+  .editor-sheet .editor-chapter-list {
+    counter-reset: editor-chapter;
+  }
+
+  .editor-sheet .editor-chapter-row {
+    counter-increment: editor-chapter;
+  }
+
+  .editor-sheet .editor-chapter-row:has(.editor-chapter[aria-current]) {
+    background: var(--sl-terracotta-soft);
+    box-shadow: inset 3px 0 0 var(--sl-terracotta);
+  }
+
+  .editor-sheet .editor-chapter {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr);
+    column-gap: 12px;
+    padding: 10px 12px;
+  }
+
+  .editor-sheet .editor-chapter::before {
+    display: flex;
+    width: 32px;
+    height: 32px;
+    grid-row: span 2;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    background: var(--sl-surface-2);
+    color: var(--sl-text);
+    font-family: var(--sl-font-display);
+    font-weight: 700;
+    content: counter(editor-chapter);
+    content: counter(editor-chapter) / '';
+  }
+
+  .editor-sheet .editor-add-chapter {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  /* Before you publish: a pale sun box */
+  .editor-sheet .editor-side-card.editor-ready {
+    border: 1px solid var(--sl-sun-border);
+    border-radius: 18px;
+    background: var(--sl-sun-soft);
+    padding: 16px;
+  }
+
+  /* Dark mode: a warm brown with a touch of gold; the dark sun-soft token reads olive here */
+  .dark .editor-sheet .editor-side-card.editor-ready {
+    border-color: color-mix(in srgb, var(--sl-sun) 28%, var(--sl-surface));
+    background: color-mix(in srgb, var(--sl-sun) 12%, var(--sl-surface));
+  }
+
+  /* Reading comfort: segmented controls fill the width */
+  .editor-sheet-comfort .editor-publish,
+  .editor-sheet-publish .editor-comfort {
+    display: none;
+  }
+
+  .editor-sheet .editor-segments > button {
+    min-width: 0;
+    flex: 1 1 0;
+    min-height: 40px;
+    padding-inline: 6px;
+  }
+
+  /* Publishing: full-width pills */
+  .editor-sheet .editor-publish .flex > .studio-btn,
+  .editor-sheet .editor-schedule-btn {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .editor-sheet-delete {
+    min-height: 44px;
+    flex-shrink: 0;
+    border: 1px solid var(--sl-danger-border);
+    border-radius: var(--sl-radius-pill);
+    color: var(--sl-danger-ink);
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .editor-sheet-delete:hover {
+    background: var(--sl-terracotta-soft);
+  }
+}
+
+@keyframes editor-sheet-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editor-sheet-backdrop,
+  .editor-side.editor-sheet {
+    animation: none;
+  }
+}
+
+/* ------------------------------------------------------------------
    Chapter editor: version history (panel, buttons and word diff)
    ------------------------------------------------------------------ */
 :root {
