@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { getSupabaseClient } from '@/lib/supabase'
 import { isSupabaseConfigured } from '@/lib/supabase/config'
 import { deleteCreatorCoverByUrl } from '@/lib/creator-image-upload'
@@ -156,8 +156,10 @@ async function saveChapters(
   for (const move of moves) await renumberChapter(supabase, workId, TEMPORARY_CHAPTER_OFFSET + move.to, move.to)
 
   if (!chapters.length) return
+  // No updated_at here: an upsert is an insert first, and signed-in users may only
+  // update that column, not insert it, so sending it made every save fail.
   const { error } = await supabase.from('creator_work_chapters').upsert(
-    chapters.map((chapter, index) => ({ ...chapterRow(workId, { ...chapter, number: index + 1 }, published), updated_at: new Date().toISOString() })),
+    chapters.map((chapter, index) => chapterRow(workId, { ...chapter, number: index + 1 }, published)),
     { onConflict: 'work_id,chapter_number' },
   )
   if (error) throw error
@@ -205,6 +207,9 @@ export function WorksProvider({ children }: { children: ReactNode }) {
   const [chapterExtras, setChapterExtras] = useState(chapterExtrasAvailable)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [draft, setDraftState] = useState<Partial<Work> | null>(null)
+  // Whose works are loaded: undefined until the first load finishes, null when signed out.
+  // After that first load, refreshes run quietly, so open pages (like the chapter editor) stay mounted.
+  const loadedUserRef = useRef<string | null | undefined>(undefined)
 
   const setDraft = (patch: Partial<Work>) => setDraftState((current) => ({ ...current, ...patch }))
   const clearDraft = () => setDraftState(null)
@@ -216,7 +221,8 @@ export function WorksProvider({ children }: { children: ReactNode }) {
       setHydrated(true)
       return
     }
-    setHydrated(false)
+    const quiet = loadedUserRef.current !== undefined
+    if (!quiet) setHydrated(false)
     setLoadError(null)
     let stage = 'checking your sign-in'
     try {
@@ -226,6 +232,7 @@ export function WorksProvider({ children }: { children: ReactNode }) {
       const user = session?.user
       if (!user) {
         setWorks([])
+        loadedUserRef.current = null
         setHydrated(true)
         return
       }
@@ -332,10 +339,12 @@ export function WorksProvider({ children }: { children: ReactNode }) {
           createdAt: new Date(work.created_at).getTime(),
         }
       }))
+      loadedUserRef.current = user.id
     } catch (error) {
       const details = creatorWorksError(error)
       console.warn('Could not load creator works', { stage, ...details })
-      setLoadError(creatorWorksErrorMessage(error, stage))
+      // A failed background refresh keeps the works already on screen
+      if (!quiet) setLoadError(creatorWorksErrorMessage(error, stage))
     } finally {
       setHydrated(true)
     }
@@ -347,8 +356,10 @@ export function WorksProvider({ children }: { children: ReactNode }) {
       return
     }
     const supabase = getSupabaseClient()
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED') return
+      // Returning to the tab re-sends SIGNED_IN for the same person; only a different account needs a reload
+      if ((session?.user?.id ?? null) === loadedUserRef.current) return
       window.setTimeout(() => void refreshWorks(), 0)
     })
     void refreshWorks()
