@@ -66,6 +66,16 @@ function isMissingColumnError(error: unknown) {
   return code === '42703' || code === 'PGRST204'
 }
 
+/** Saved chapter ids of a work by chapter number; version history uses them right after a save */
+export async function fetchChapterIds(workId: string) {
+  const { data, error } = await getSupabaseClient()
+    .from('creator_work_chapters')
+    .select('id, chapter_number')
+    .eq('work_id', workId)
+  if (error) throw error
+  return new Map((data ?? []).map((row) => [row.chapter_number as number, row.id as string]))
+}
+
 export function isChapterScheduled(chapter: { publishAt?: string }) {
   return Boolean(chapter.publishAt && Date.parse(chapter.publishAt) > Date.now())
 }
