@@ -623,7 +623,8 @@ export function StoryEditorView({
   const versionReturnRef = useRef<HTMLElement | null>(null)
   const versionCloseRef = useRef<HTMLButtonElement>(null)
   const versionBackRef = useRef<HTMLButtonElement>(null)
-  const lastAutosaveSnapshotRef = useRef(0)
+  // When each chapter last got an autosave snapshot
+  const lastAutosaveSnapshotRef = useRef(new Map<string, number>())
   const autosaveSeenRef = useRef(new Map<string, string>())
   const versionStoryId = work?.id ?? `new:${currentUserId ?? 'guest'}`
   const versionChapterId = activeChapter ? chapterKey(activeChapter) : null
@@ -662,7 +663,8 @@ export function StoryEditorView({
     if (isPhone && selectedVersionId) versionBackRef.current?.focus()
   }, [isPhone, selectedVersionId])
 
-  // Autosave: at most one snapshot every 5 minutes, and only once the open chapter's text changed
+  // Autosave: once the open chapter's text changed, a snapshot 2 seconds after typing stops,
+  // at most one every 5 minutes per chapter. A change inside those 5 minutes is saved when they end.
   useEffect(() => {
     if (!style.autosave || !versionChapterId) return
     const text = `${versionTitle}\n${versionBody}`
@@ -672,15 +674,15 @@ export function StoryEditorView({
       return
     }
     if (seen.get(versionChapterId) === text) return
+    const last = lastAutosaveSnapshotRef.current.get(versionChapterId) ?? 0
+    const wait = Math.max(2000, last + 5 * 60_000 - currentTime())
     const timer = window.setTimeout(() => {
-      const now = currentTime()
-      if (now - lastAutosaveSnapshotRef.current < 5 * 60_000) return
-      lastAutosaveSnapshotRef.current = now
+      lastAutosaveSnapshotRef.current.set(versionChapterId, currentTime())
       seen.set(versionChapterId, text)
       versionStore.add({ storyId: versionStoryId, chapterId: versionChapterId, source: 'autosave', title: versionTitle, content: versionBody })
         .then(() => setVersionsRevision((value) => value + 1))
         .catch((versionError: unknown) => console.error('Could not save an autosave version', versionError))
-    }, 2000)
+    }, wait)
     return () => window.clearTimeout(timer)
   }, [style.autosave, versionStoryId, versionChapterId, versionTitle, versionBody])
 
