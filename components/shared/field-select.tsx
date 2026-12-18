@@ -1,3 +1,5 @@
+import { ChevronDown } from 'lucide-react'
+
 export function FieldSelect({
   label,
   value,
@@ -10,17 +12,16 @@ export function FieldSelect({
   options: string[]
 }) {
   return (
-    <label className="flex flex-col gap-2 text-sm font-bold">
+    <label className="flow-label">
       {label}
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="rounded-lg border border-input bg-background px-3 py-3 text-sm font-normal outline-none focus:border-accent"
-      >
-        {options.map((option) => (
-          <option key={option}>{option}</option>
-        ))}
-      </select>
+      <span className="flow-select">
+        <select value={value} onChange={(e) => onChange(e.target.value)} className="flow-input">
+          {options.map((option) => (
+            <option key={option}>{option}</option>
+          ))}
+        </select>
+        <ChevronDown aria-hidden="true" />
+      </span>
     </label>
   )
 }

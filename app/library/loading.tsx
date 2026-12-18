@@ -1,6 +1,6 @@
 export default function Loading() {
   return (
-    <div role="status" aria-label="Naglo-load ang library mo" className="mx-auto flex w-full max-w-5xl flex-col gap-7">
+    <div role="status" aria-label="Naglo-load ang library mo" className="sl-page flex w-full flex-col gap-8">
       <div className="animate-pulse motion-reduce:animate-none">
         <div className="h-3 w-32 rounded bg-muted" />
         <div className="mt-3 h-12 w-56 rounded bg-muted" />

@@ -44,17 +44,17 @@ export function PwaInstallPanel({ compact = false }: { compact?: boolean }) {
   }
 
   return (
-    <div className={compact ? 'flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center' : 'mt-5 flex flex-col gap-4'}>
+    <div className={compact ? 'flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center' : 'flex flex-col items-start gap-4'}>
       <div className="min-w-0 flex-1">
         {installed ? (
           <>
-            <h2 className={compact ? 'text-base font-bold' : 'font-serif text-xl font-bold'}>Naka-install na ang StoryLines</h2>
-            <p className="mt-1 text-sm leading-6 text-muted-foreground">May app icon na ito sa iyong device at puwede mong buksan nang fullscreen.</p>
+            <h2 className={compact ? 'text-base font-bold' : 'settings-card-title'}>Naka-install na ang StoryLines</h2>
+            <p className={compact ? 'mt-1 text-sm leading-6 text-muted-foreground' : 'settings-text'}>May app icon na ito sa iyong device at puwede mong buksan nang fullscreen.</p>
           </>
         ) : (
           <>
-            <h2 className={compact ? 'text-base font-bold' : 'font-serif text-xl font-bold'}>Dalhin ang StoryLines sa phone mo</h2>
-            <p className="mt-1 text-sm leading-6 text-muted-foreground">
+            <h2 className={compact ? 'text-base font-bold' : 'settings-card-title'}>Dalhin ang StoryLines sa phone mo</h2>
+            <p className={compact ? 'mt-1 text-sm leading-6 text-muted-foreground' : 'settings-text'}>
               {compact ? 'Magbasa at gumawa kahit saan, mula sa home screen.' : platformInstructions(platform)}
             </p>
           </>
@@ -70,7 +70,9 @@ export function PwaInstallPanel({ compact = false }: { compact?: boolean }) {
           type="button"
           onClick={() => setConfirmOpen(true)}
           disabled={installing}
-          className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-accent px-5 text-sm font-bold text-accent-foreground hover:brightness-95 disabled:opacity-60"
+          className={compact
+            ? 'sl-btn sl-btn-sea inline-flex shrink-0 items-center justify-center disabled:opacity-60'
+            : 'pill-btn pill-btn-primary'}
         >
           <Download className="size-4" aria-hidden="true" />
           {installing ? 'Installing…' : 'Install app'}
@@ -78,7 +80,7 @@ export function PwaInstallPanel({ compact = false }: { compact?: boolean }) {
       ) : compact ? (
         <Link
           href="/settings/appearance"
-          className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-border px-5 text-sm font-bold hover:bg-muted"
+          className="sl-btn sl-btn-sea-outline inline-flex shrink-0 items-center justify-center"
         >
           <Smartphone className="size-4" aria-hidden="true" /> Tingnan ang steps
         </Link>
@@ -91,7 +93,7 @@ export function PwaInstallPanel({ compact = false }: { compact?: boolean }) {
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 
       {confirmOpen && (
-        <div className="fixed inset-0 z-70 flex items-end justify-center bg-primary/45 p-3 backdrop-blur-[2px] sm:items-center sm:p-6" role="presentation" onMouseDown={(event) => {
+        <div className="fixed inset-0 z-70 flex items-end justify-center bg-[var(--sl-modal-scrim)] p-3 backdrop-blur-[2px] sm:items-center sm:p-6" role="presentation" onMouseDown={(event) => {
           if (event.target === event.currentTarget) setConfirmOpen(false)
         }}>
           <section role="dialog" aria-modal="true" aria-labelledby="install-storylines-title" className="w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-2xl sm:p-6">

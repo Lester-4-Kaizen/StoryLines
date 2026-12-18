@@ -10,7 +10,7 @@ export function UpgradeModal({
   onUpgrade: (badge: Badge) => void
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-primary/40 p-4" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--sl-modal-scrim)] p-4" role="dialog" aria-modal="true">
       <div className="paper-panel max-w-md bg-card p-7">
         <div className="flex items-start justify-between gap-5">
           <div>

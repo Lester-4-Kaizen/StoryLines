@@ -4,8 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
-import { ChevronDown, Compass, Ellipsis, Heart, House, Inbox, Library, LogOut, Moon, PenLine, Search, Settings, Sun, Trophy, UsersRound, UserRound, X } from 'lucide-react'
+import { ArrowRight, Check, ChevronDown, Compass, Ellipsis, Heart, House, Inbox, Library, LogOut, PenLine, Search, Settings, Sun, Trophy, UsersRound, UserRound, X } from 'lucide-react'
 import { ProfileAvatar } from '@/components/shared/profile-avatar'
+import { CrescentMoon, SunOrMoon } from '@/components/shared/sun-or-moon'
 import { getSupabaseClient } from '@/lib/supabase'
 import { getFollowedUpdateSummary } from '@/lib/followed-update-summary'
 import type { Badge, Route } from '@/lib/types'
@@ -49,9 +50,7 @@ function NavItem({
   return (
     <button
       onClick={onClick}
-      className={`flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-2 text-[11px] font-bold tracking-[0.04em] transition ${
-        active ? 'bg-primary-foreground text-primary shadow-sm' : 'text-primary-foreground hover:bg-primary-foreground/10'
-      }`}
+      className={`sl-header-control sl-nav-link ${active ? 'sl-nav-link-active' : ''}`}
     >
       {icon && <span className="[&>svg]:size-3.5">{icon}</span>}
       {label}
@@ -97,9 +96,7 @@ function NavMenu({
     <div ref={ref} className="relative">
       <button
         onClick={trigger}
-        className={`flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-2 text-[11px] font-bold tracking-[0.04em] transition ${
-          active ? 'bg-primary-foreground text-primary shadow-sm' : 'text-primary-foreground hover:bg-primary-foreground/10'
-        }`}
+        className={`sl-header-control sl-nav-link ${active ? 'sl-nav-link-active' : ''}`}
       >
         {label}
         {locked && <span className="ml-0.5 text-[10px] opacity-60">•</span>}
@@ -233,15 +230,15 @@ function AccountMenu({
       onClick={() => {
         navigate(route)
       }}
-      className={`flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring ${className}`}
+      className={`account-row flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring ${className}`}
     >
       {icon} <span>{label}</span>
     </button>
   )
 
   const accountDetails = (
-    <div className="flex min-w-0 items-center gap-3 px-4 py-3">
-      <ProfileAvatar src={avatarUrl} name={displayName} className="size-11" imageSizes="44px" />
+    <div className="account-who flex min-w-0 items-center gap-3 px-4 py-3">
+      <ProfileAvatar src={avatarUrl} name={displayName} className="size-11" imageSizes="48px" />
       <div className="min-w-0">
         <p className="truncate text-sm font-bold text-foreground">{displayName}</p>
         {username && <p className="truncate text-xs text-muted-foreground">@{username}</p>}
@@ -250,9 +247,9 @@ function AccountMenu({
   )
 
   const roleSwitcher = (
-    <section className="border-b border-border px-4 py-3" aria-labelledby="posting-as-label">
-      <p id="posting-as-label" className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-accent">Posting as</p>
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Posting as">
+    <section className="account-choice border-b border-border px-4 py-3" aria-labelledby="posting-as-label">
+      <p id="posting-as-label" className="account-eyebrow"><SunOrMoon />Posting as</p>
+      <div className="account-segments flex flex-wrap gap-2" role="group" aria-label="Posting as">
         {badges.map((badge) => {
           const label = badge === 'artist' ? 'Artist' : badge.charAt(0).toUpperCase() + badge.slice(1)
           return (
@@ -285,9 +282,9 @@ function AccountMenu({
   )
 
   const themePicker = (
-    <section className="border-b border-border px-4 py-3" aria-labelledby="account-theme-label">
-      <p id="account-theme-label" className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-accent">Theme</p>
-      <div className="grid grid-cols-2 gap-2" role="group" aria-label="Theme">
+    <section className="account-choice border-b border-border px-4 py-3" aria-labelledby="account-theme-label">
+      <p id="account-theme-label" className="account-eyebrow">Theme</p>
+      <div className="account-segments grid grid-cols-2 gap-2" role="group" aria-label="Theme">
         <button
           type="button"
           onClick={() => setThemeMode('light')}
@@ -306,7 +303,7 @@ function AccountMenu({
             themeMode === 'dark' ? 'border-accent bg-accent text-accent-foreground' : 'border-border text-foreground hover:bg-muted'
           }`}
         >
-          <Moon className="size-3.5" aria-hidden="true" /> Dark
+          <CrescentMoon className="size-3.5" /> Dark
         </button>
       </div>
     </section>
@@ -319,7 +316,7 @@ function AccountMenu({
         setOpen(false)
         logout()
       }}
-      className="flex min-h-11 w-full items-center gap-3 rounded-lg px-4 text-left text-sm font-medium text-destructive hover:bg-destructive/10 focus-visible:outline-2 focus-visible:outline-ring"
+      className="account-row account-logout flex min-h-11 w-full items-center gap-3 rounded-lg px-4 text-left text-sm font-medium text-destructive hover:bg-destructive/10 focus-visible:outline-2 focus-visible:outline-ring"
     >
       <LogOut className="size-4" /> Log out
     </button>
@@ -330,7 +327,7 @@ function AccountMenu({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-1 rounded-full p-1.5 hover:bg-primary-foreground/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="sl-header-control sl-icon-button flex items-center justify-center gap-1 p-1.5"
         aria-label="Account menu"
         aria-expanded={open}
         aria-haspopup="dialog"
@@ -344,14 +341,15 @@ function AccountMenu({
             type="button"
             aria-label="Close account menu"
             onClick={() => setOpen(false)}
-            className="fixed inset-0 z-[60] bg-black/45 min-[1200px]:hidden"
+            className="fixed inset-0 z-[60] bg-[var(--sl-modal-scrim)] min-[1200px]:hidden"
           />
           <section
             role="dialog"
             aria-label="Account menu"
-            className="fixed inset-x-0 bottom-0 z-[61] max-h-[min(85dvh,42rem)] overflow-y-auto rounded-t-3xl border border-border bg-card pb-[max(1rem,env(safe-area-inset-bottom))] text-card-foreground shadow-2xl min-[1200px]:absolute min-[1200px]:inset-x-auto min-[1200px]:bottom-auto min-[1200px]:right-0 min-[1200px]:top-full min-[1200px]:z-20 min-[1200px]:mt-2 min-[1200px]:max-h-[calc(100dvh-6rem)] min-[1200px]:w-64 min-[1200px]:rounded-2xl min-[1200px]:border min-[1200px]:pb-2"
+            className="account-sheet fixed inset-x-0 bottom-0 z-[61] max-h-[min(85dvh,42rem)] overflow-y-auto rounded-t-3xl border border-border bg-card pb-[max(1rem,env(safe-area-inset-bottom))] text-card-foreground shadow-2xl min-[1200px]:absolute min-[1200px]:inset-x-auto min-[1200px]:bottom-auto min-[1200px]:right-0 min-[1200px]:top-full min-[1200px]:z-20 min-[1200px]:mt-2 min-[1200px]:max-h-[calc(100dvh-6rem)] min-[1200px]:w-64 min-[1200px]:rounded-2xl min-[1200px]:border min-[1200px]:pb-2"
           >
-            <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-border min-[1200px]:hidden" aria-hidden="true" />
+            <div className="banig-strip min-[1200px]:hidden" aria-hidden="true" />
+            <div className="sheet-handle min-[1200px]:hidden" aria-hidden="true" />
             {accountDetails}
             {roleSwitcher}
             <nav className="space-y-1 border-b border-border p-2" aria-label="Account pages">
@@ -363,7 +361,7 @@ function AccountMenu({
                     setOpen(false)
                     router.push('/admin')
                   }}
-                  className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                  className="account-row flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                 >
                   <Settings className="size-4 text-muted-foreground" /> <span>Moderation</span>
                 </button>
@@ -664,7 +662,7 @@ function InboxMenu({ userId, active }: { userId: string | null; active: boolean 
         ref={triggerRef}
         type="button"
         onClick={() => setOpen((current) => !current)}
-        className={`relative flex size-10 items-center justify-center rounded-md bg-primary-foreground/10 text-primary-foreground transition-colors hover:bg-primary-foreground/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${active ? 'ring-1 ring-primary-foreground/25' : ''}`}
+        className={`sl-header-control sl-icon-button sl-inbox-button relative flex items-center justify-center transition-colors ${active ? 'ring-1 ring-[#f1e4d2]/40' : ''}`}
         aria-label={totalUnreadCount > 0
           ? `Open My Messages and Updates, ${totalUnreadCount} unread`
           : 'Open My Messages and Updates'}
@@ -674,23 +672,26 @@ function InboxMenu({ userId, active }: { userId: string | null; active: boolean 
       >
         <Inbox className="size-5" />
         {totalUnreadCount > 0 && (
-          <span className="absolute right-1 top-1 size-2.5 rounded-full border-2 border-primary bg-destructive" aria-hidden="true" />
+          <span className="absolute right-1 top-1 size-2.5 rounded-full border-2 border-[var(--sl-narra)] bg-destructive" aria-hidden="true" />
         )}
       </button>
       {open && (
-        <nav id="header-inbox-menu" aria-label="Inbox and updates" className="fixed inset-x-0 top-[4.5rem] z-40 overflow-hidden border-b border-border bg-card text-card-foreground shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96 sm:rounded-xl sm:border">
+        <nav id="header-inbox-menu" aria-label="Inbox and updates" className="inbox-menu">
+          <div className="inbox-menu-card">
+          <div className="banig-strip" aria-hidden="true" />
+          <div className="inbox-menu-rows">
           <Link
             href="/messages"
             onClick={() => setOpen(false)}
-            className="flex min-h-[4.5rem] items-center gap-3 border-b border-border px-4 py-3 hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
+            className="inbox-menu-row"
           >
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-secondary text-secondary-foreground"><Inbox className="size-5" /></span>
+            <span className="inbox-menu-icon"><Inbox className="size-5" /></span>
             <span className="min-w-0 flex-1">
-              <span className="block text-sm font-bold">My Messages</span>
-              <span className="block truncate text-xs text-muted-foreground">{latestMessagePreview}</span>
+              <span className="inbox-menu-title">My Messages</span>
+              <span className="inbox-menu-preview">{latestMessagePreview}</span>
             </span>
             {unreadMessageCount > 0 && (
-              <span className="flex min-w-7 shrink-0 items-center justify-center rounded-full bg-destructive px-2 py-1 text-xs font-extrabold text-destructive-foreground" aria-label={`${unreadMessageCount} new messages`}>
+              <span className="inbox-menu-dot" aria-label={`${unreadMessageCount} new messages`}>
                 {unreadMessageCount > 99 ? '99+' : unreadMessageCount}
               </span>
             )}
@@ -698,19 +699,21 @@ function InboxMenu({ userId, active }: { userId: string | null; active: boolean 
           <Link
             href="/updates"
             onClick={() => setOpen(false)}
-            className="flex min-h-[4.5rem] items-center gap-3 border-b border-border px-4 py-3 hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
+            className="inbox-menu-row"
           >
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-secondary text-secondary-foreground"><Heart className="size-5" /></span>
+            <span className="inbox-menu-icon"><Heart className="size-5" /></span>
             <span className="min-w-0 flex-1">
-              <span className="block text-sm font-bold">Updates</span>
-              <span className="block truncate text-xs text-muted-foreground">{latestUpdatePreview}</span>
+              <span className="inbox-menu-title">Updates</span>
+              <span className="inbox-menu-preview">{latestUpdatePreview}</span>
             </span>
             {unreadCount > 0 && (
-              <span className="flex min-w-7 shrink-0 items-center justify-center rounded-full bg-destructive px-2 py-1 text-xs font-extrabold text-destructive-foreground" aria-label={`${unreadCount} new updates`}>
+              <span className="inbox-menu-dot" aria-label={`${unreadCount} new updates`}>
                 {unreadCount > 99 ? '99+' : unreadCount}
               </span>
             )}
           </Link>
+          </div>
+          <div className="inbox-menu-footer">
           <button
             type="button"
             onClick={() => void markAllAsRead().catch((markError: unknown) => {
@@ -718,19 +721,22 @@ function InboxMenu({ userId, active }: { userId: string | null; active: boolean 
               logUnreadCountError('Could not mark inbox and updates as read', markError)
             })}
             disabled={totalUnreadCount === 0}
-            className="min-h-11 w-full px-4 text-center text-sm font-bold text-accent hover:bg-muted disabled:cursor-default disabled:opacity-50"
+            className="inbox-menu-read"
           >
+            <Check aria-hidden="true" />
             Mark all as read
           </button>
+          </div>
           {error && (
-            <div className="border-t border-border px-3 py-2">
-              <p role="alert" className="text-xs text-destructive">{error}</p>
+            <div className="inbox-menu-error">
+              <p role="alert">{error}</p>
               <button type="button" onClick={() => void refreshUnreadCount().catch((retryError: unknown) => {
                 setError(unreadCountErrorMessage(retryError))
                 logUnreadCountError('Could not refresh unread updates in the header', retryError)
-              })} className="mt-1 min-h-8 text-xs font-bold text-accent">Try again</button>
+              })} >Try again</button>
             </div>
           )}
+          </div>
         </nav>
       )}
     </div>
@@ -742,6 +748,7 @@ function HeaderSearch() {
   const [query, setQuery] = useState('')
   const router = useRouter()
   const ref = useClickOutside<HTMLDivElement>(() => close(), open)
+  const inputRef = useRef<HTMLInputElement>(null)
 
   function close() {
     setOpen(false)
@@ -760,33 +767,54 @@ function HeaderSearch() {
       <button
         type="button"
         onClick={() => setOpen((current) => !current)}
-        className="flex size-11 items-center justify-center rounded-full hover:bg-primary-foreground/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        className="header-search-toggle sl-header-control sl-icon-button flex items-center justify-center"
         aria-label={open ? 'Isara ang paghahanap' : 'Search'}
         aria-expanded={open}
         aria-controls="header-search-panel"
       >
         {open ? <X className="size-5" /> : <Search className="size-5" />}
       </button>
+      {open && <div className="header-search-scrim" aria-hidden="true" />}
       {open && (
-        <div id="header-search-panel" className="absolute right-0 top-full z-30 mt-2 w-[min(24rem,calc(100vw-1.5rem))] rounded-xl border border-border bg-card p-3 text-foreground shadow-xl max-[600px]:fixed max-[600px]:inset-x-3 max-[600px]:top-18 max-[600px]:mt-0 max-[600px]:w-auto">
-          <form onSubmit={submitSearch} role="search" className="flex min-h-12 items-center gap-2 rounded-lg border border-input bg-background px-3 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20">
-            <Search className="size-4 shrink-0" />
-            <input
-              autoFocus
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Hanap pamagat, genre, o keyword..."
-              aria-label="Maghanap ayon sa pamagat, genre, o keyword"
-              className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-            />
-            <button type="submit" className="flex min-h-10 shrink-0 items-center rounded-md bg-accent px-3 text-xs font-bold text-accent-foreground hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
-              Hanapin
-            </button>
-          </form>
-          <p className="px-1 pt-2 text-xs leading-5 text-muted-foreground">
-            Maghanap sa pamagat, genre, at description ng mga nailathalang gawa.
-          </p>
+        <div id="header-search-panel" className="header-search-panel">
+          <div className="header-search-card">
+            <div className="header-search-banig" aria-hidden="true" />
+            <div className="header-search-content">
+              <form onSubmit={submitSearch} role="search" className="header-search-field">
+                <Search className="header-search-icon" aria-hidden="true" />
+                <input
+                  ref={inputRef}
+                  autoFocus
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Hanap pamagat, genre, o keyword..."
+                  aria-label="Maghanap ayon sa pamagat, genre, o keyword"
+                />
+                {query && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuery('')
+                      inputRef.current?.focus()
+                    }}
+                    className="header-search-clear"
+                    aria-label="Clear search"
+                  >
+                    <X aria-hidden="true" />
+                  </button>
+                )}
+                <button type="submit" className="header-search-submit">
+                  Hanapin
+                  <ArrowRight aria-hidden="true" />
+                </button>
+              </form>
+              <p className="header-search-help">
+                <Sun aria-hidden="true" />
+                Maghanap sa pamagat, genre, at description ng mga nailathalang gawa.
+              </p>
+            </div>
+          </div>
         </div>
       )}
     </div>
@@ -830,9 +858,9 @@ export function SiteHeader({
   }, [route])
 
   return (
-    <header className={`sticky top-0 ${accountMenuOpen ? 'z-[60]' : 'z-30'} border-b border-border/70 bg-primary text-primary-foreground shadow-[0_3px_0_rgba(68,45,31,0.12)]`}>
-      <div className="mx-auto flex h-18 max-w-7xl items-center gap-4 px-4 sm:gap-6 sm:px-6">
-        <button onClick={() => go('/')} className="flex shrink-0 items-center gap-2" aria-label="StoryLines home">
+    <header className={`sticky top-0 ${accountMenuOpen ? 'z-[60]' : 'z-30'} sl-header`}>
+      <div className="sl-header-inner mx-auto flex h-18 items-center gap-4 sm:gap-6">
+        <button onClick={() => go('/')} className="sl-header-control flex shrink-0 items-center gap-2 rounded-lg" aria-label="StoryLines home">
           <span className="brand-mark">
             <Image
               src="/storylines-logo.png"
@@ -854,7 +882,7 @@ export function SiteHeader({
           <span className="font-serif text-xl font-bold tracking-tight">StoryLines</span>
         </button>
 
-        <nav className="hidden flex-1 items-center gap-2 min-[1200px]:flex" aria-label="Main navigation">
+        <nav className="hidden flex-1 items-center gap-1 min-[1200px]:flex" aria-label="Main navigation">
           <NavItem label="HOME" active={route === '/'} onClick={() => go('/')} />
           <NavItem label="COMMUNITY" active={route === '/community'} onClick={() => go('/community')} />
           <NavItem label="BROWSE" active={route === '/browse'} onClick={() => go('/browse')} />
@@ -893,12 +921,12 @@ export function SiteHeader({
           <HeaderSearch />
           {!isLoggedIn && (
             <div className="hidden shrink-0 items-center gap-2 sm:flex">
-              <Link href={{ pathname: '/login', query: { next: route } }} className="flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-bold hover:bg-primary-foreground/10">
+              <Link href={{ pathname: '/login', query: { next: route } }} className="sl-header-control sl-icon-button flex shrink-0 items-center whitespace-nowrap px-3 py-1.5 text-sm font-bold">
                 Log in
               </Link>
               <Link
                 href={{ pathname: '/signup', query: { next: route } }}
-                className="flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full border border-primary-foreground/25 px-4 py-1.5 text-sm font-bold hover:bg-primary-foreground/10"
+                className="sl-header-control sl-icon-button flex shrink-0 items-center whitespace-nowrap border border-[#f1e4d2]/40 px-4 py-1.5 text-sm font-bold"
               >
                 Sign up
               </Link>
@@ -911,8 +939,11 @@ export function SiteHeader({
         </div>
       </div>
 
+      {/* Only dims the page: taps pass through, and the More button still closes the menu */}
+      {mobileMoreOpen && <div className="more-menu-scrim min-[1200px]:hidden" aria-hidden="true" />}
       {mobileMoreOpen && (
-        <div className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-2 z-51 w-52 overflow-hidden rounded-xl border border-border bg-card p-1 shadow-xl min-[1200px]:hidden" role="menu" aria-label="More navigation">
+        <div className="more-menu min-[1200px]:hidden" role="menu" aria-label="More navigation">
+          <div className="banig-strip" aria-hidden="true" />
           <button
             type="button"
             role="menuitem"
@@ -920,9 +951,9 @@ export function SiteHeader({
               setMobileMoreOpen(false)
               go('/ranking')
             }}
-            className="flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-sm font-bold text-foreground hover:bg-muted"
+            className="more-menu-row"
           >
-            <Trophy className="size-4 text-accent" aria-hidden="true" /> Ranking
+            <Trophy className="more-menu-icon more-menu-icon-ranking" aria-hidden="true" /> Ranking
           </button>
           <button
             type="button"
@@ -932,14 +963,14 @@ export function SiteHeader({
               if (isLoggedIn) go('/collaborate')
               else requireAuth('/collaborate')
             }}
-            className="flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-sm font-bold text-foreground hover:bg-muted"
+            className="more-menu-row"
           >
-            <UsersRound className="size-4 text-accent" aria-hidden="true" /> Collaborate
+            <UsersRound className="more-menu-icon more-menu-icon-collab" aria-hidden="true" /> Collaborate
           </button>
         </div>
       )}
 
-      <nav className="mobile-bottom-nav fixed inset-x-0 bottom-0 z-50 grid grid-cols-5 border-t border-border bg-card px-1 pb-[env(safe-area-inset-bottom)] pt-1 shadow-[0_-8px_24px_rgba(15,10,8,.12)] min-[1200px]:hidden" aria-label="Mobile primary navigation">
+      <nav className="mobile-bottom-nav min-[1200px]:hidden" aria-label="Mobile primary navigation">
         {[
           { label: 'Home', route: '/' as Route, icon: House },
           { label: 'Browse', route: '/browse' as Route, icon: Compass },
@@ -960,14 +991,13 @@ export function SiteHeader({
                 else if (item.route === '/create') create()
                 else go(item.route)
               }}
-              className="mobile-bottom-nav-item relative flex min-h-17 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 text-[10px] font-bold transition-colors hover:bg-muted"
+              className="mobile-bottom-nav-item"
               aria-current={active ? 'page' : undefined}
               aria-expanded={item.route === null ? mobileMoreOpen : undefined}
               aria-haspopup={item.route === null ? 'menu' : undefined}
             >
-              {active && <span className="absolute top-0 h-0.5 w-7 rounded-full bg-accent" />}
-              <Icon className={`size-5 ${active ? 'text-accent' : ''}`} aria-hidden="true" />
-              <span className="max-w-full truncate">{item.label}</span>
+              <span className="mobile-bottom-nav-pill"><Icon aria-hidden="true" /></span>
+              <span>{item.label}</span>
             </button>
           )
         })}

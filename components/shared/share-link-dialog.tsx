@@ -57,7 +57,7 @@ export function ShareLinkDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/55 p-4" onClick={(event) => {
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[var(--sl-modal-scrim)] p-4" onClick={(event) => {
       if (event.target === event.currentTarget) onClose()
     }}>
       <section role="dialog" aria-modal="true" aria-labelledby="share-link-title" onKeyDown={handleKeyDown} className="w-full max-w-lg rounded-2xl border border-border bg-card p-5 text-card-foreground shadow-2xl sm:p-6">

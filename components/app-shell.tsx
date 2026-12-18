@@ -18,6 +18,20 @@ import { getSupabaseClient } from '@/lib/supabase'
 import { WorksProvider } from '@/lib/works-store'
 import type { Route } from '@/lib/types'
 
+// Main pages show no "Back" link
+const PAGES_WITHOUT_BACK_LINK = [
+  '/',
+  '/community',
+  '/browse',
+  '/library',
+  '/ranking',
+  '/create',
+  '/create/works',
+  '/create/portfolio',
+  '/create/works/analytics',
+  '/collaborate',
+]
+
 // Renders around every page via app/layout.tsx. Owns the shared chrome and
 // the creator route guard. Authentication redirects are handled by proxy.ts.
 // Logged-in accounts without a creator badge hitting /create/* get
@@ -192,8 +206,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <main className={isMessagesPage
             ? 'flex min-h-0 w-full flex-1 overflow-hidden'
             : 'mx-auto w-full max-w-7xl flex-1 px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-8 sm:px-6 lg:pb-12 lg:py-12'}>
-            {!isMessagesPage && pathname !== '/' && (
-              <div className="mb-4">
+            {!isMessagesPage && !PAGES_WITHOUT_BACK_LINK.includes(pathname) && !pathname.startsWith('/works/') && (
+              <div className="app-back-link mb-4">
                 <BackButton fallbackHref="/" />
               </div>
             )}

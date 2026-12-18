@@ -55,29 +55,29 @@ function BrandPanel() {
 
   return (
     <>
-      <header className="flex items-center gap-3 bg-primary px-5 py-4 text-primary-foreground lg:hidden">
+      <header className="flex items-center gap-3 bg-(--sl-narra) px-5 py-4 text-(--sl-on-narra) lg:hidden">
         <span className="brand-mark size-9">
           <Image src="/storylines-logo.png" alt="" aria-hidden="true" width={36} height={36} className="size-full object-contain" />
         </span>
         <span className="font-serif text-xl font-bold">StoryLines</span>
       </header>
-      <aside className="hidden min-h-screen flex-col justify-between bg-primary px-10 py-10 text-primary-foreground lg:flex xl:px-16">
-        <Link href="/" className="flex w-fit items-center gap-3 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">
+      <aside className="hidden min-h-screen flex-col justify-between bg-(--sl-narra) px-10 py-10 text-(--sl-on-narra) lg:flex xl:px-16">
+        <Link href="/" className="flex w-fit items-center gap-3 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-(--sl-focus-on-narra)">
           <span className="brand-mark size-11">
             <Image src="/storylines-logo.png" alt="" aria-hidden="true" width={44} height={44} className="size-full object-contain" />
           </span>
           <span className="font-serif text-2xl font-bold">StoryLines</span>
         </Link>
         <div className="max-w-xl py-16">
-          <span className="eyebrow" style={{ color: 'var(--primary-foreground)' }}>Para sa bawat kuwentong dala mo</span>
+          <span className="eyebrow" style={{ color: 'var(--sl-on-narra)' }}>Para sa bawat kuwentong dala mo</span>
           <h2 className="mt-5 min-h-[3.6em] font-serif text-5xl font-bold leading-tight xl:text-6xl" aria-live="polite">
             {BRAND_TAGLINES[tagline]}
           </h2>
-          <p className="mt-7 min-h-12 max-w-md text-lg leading-7 text-primary-foreground/75" aria-live="polite">
+          <p className="mt-7 min-h-12 max-w-md text-lg leading-7 text-(--sl-on-narra)/75" aria-live="polite">
             {COMMUNITY_LINES[line]}
           </p>
         </div>
-        <p className="text-sm text-primary-foreground/65">Tahanan ng mga mambabasa, manunulat, at alagad ng sining na Pilipino.</p>
+        <p className="text-sm text-(--sl-on-narra)/65">Tahanan ng mga mambabasa, manunulat, at alagad ng sining na Pilipino.</p>
       </aside>
     </>
   )

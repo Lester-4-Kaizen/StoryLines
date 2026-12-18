@@ -61,7 +61,7 @@ export function PostDetailDialog({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-55 flex items-center justify-center bg-black/65 p-3 sm:p-6"
+      className="fixed inset-0 z-55 flex items-center justify-center bg-[var(--sl-modal-scrim)] p-3 sm:p-6"
       onPointerDown={(event) => {
         event.stopPropagation()
       }}

@@ -135,7 +135,7 @@ export function ContentReportMenuItem({
       </button>
       {open && (
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/45 p-3 sm:p-5"
+          className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-[var(--sl-modal-scrim)] p-3 sm:p-5"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) close()
           }}

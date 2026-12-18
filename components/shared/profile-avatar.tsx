@@ -15,7 +15,7 @@ export function ProfileAvatar({
   imageSizes?: string
 }) {
   return (
-    <span className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-secondary text-accent ${className}`}>
+    <span className={`person-avatar ${src ? 'person-avatar-image' : ''} relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-secondary text-accent ${className}`}>
       {src ? (
         <Image src={src} alt={`${name}'s profile picture`} fill sizes={imageSizes} className="object-cover" unoptimized />
       ) : (

@@ -3,8 +3,8 @@ import { ArrowUpRight, BookOpenText } from 'lucide-react'
 
 export function SiteFooter({ compact = false }: { compact?: boolean }) {
   return (
-    <footer className={`hidden border-t border-border/70 sm:block ${compact ? 'mt-4 bg-transparent' : 'mt-8 bg-secondary/35'}`}>
-      <div className={`mx-auto ${compact ? 'max-w-xl px-0 py-3' : 'max-w-7xl px-4 py-4 sm:px-6 lg:px-8'}`}>
+    <footer className={`hidden sm:block ${compact ? 'mt-4 border-t border-border/70 bg-transparent' : 'sl-footer mt-8'}`}>
+      <div className={`mx-auto ${compact ? 'max-w-xl px-0 py-3' : 'sl-footer-inner pb-5 pt-7'}`}>
         <div className={`flex gap-3 ${compact ? 'flex-row items-center justify-between' : 'flex-col sm:flex-row sm:items-center sm:justify-between'}`}>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <Link href="/" className={`inline-flex items-center gap-2 rounded-lg font-serif font-bold text-foreground transition-colors hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring ${compact ? 'min-h-8 text-base' : 'min-h-9 text-lg'}`}>
@@ -25,7 +25,7 @@ export function SiteFooter({ compact = false }: { compact?: boolean }) {
             <Link href="/privacy" className="inline-flex min-h-8 items-center transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">Privacy</Link>
           </nav>
         </div>
-        <p className={`border-border/60 text-[11px] text-muted-foreground ${compact ? 'mt-1 text-center' : 'mt-2 border-t pt-2'}`}>© StoryLines. Made for readers and creators.</p>
+        <p className={`text-[11px] text-muted-foreground ${compact ? 'mt-1 text-center' : 'sl-footer-divider mt-3 border-t pt-3'}`}>© StoryLines. Made for readers and creators.</p>
       </div>
     </footer>
   )

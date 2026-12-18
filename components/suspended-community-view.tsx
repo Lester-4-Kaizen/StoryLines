@@ -67,8 +67,8 @@ export function SuspendedCommunityView({ status }: { status: ModerationStatus })
 
   return (
     <main className="mx-auto min-h-screen max-w-3xl px-4 py-6 pb-12">
-      <aside role="alert" className="mb-5 flex gap-3 rounded-xl border border-red-300 bg-red-50 p-4 text-red-950">
-        <ShieldAlert className="mt-0.5 size-5 shrink-0 text-red-700" aria-hidden="true" />
+      <aside role="alert" className="mb-5 flex gap-3 rounded-xl border border-[var(--sl-danger-border)] bg-[var(--sl-terracotta-tint)] p-4 text-foreground">
+        <ShieldAlert className="mt-0.5 size-5 shrink-0 text-destructive" aria-hidden="true" />
         <div>
           <h1 className="font-bold">Your account is suspended</h1>
           <p className="mt-1 text-sm leading-5">

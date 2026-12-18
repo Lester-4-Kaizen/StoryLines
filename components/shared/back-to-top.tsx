@@ -17,7 +17,7 @@ export function BackToTop() {
       aria-label="Back to top"
       className="back-to-top back-to-top-visible"
     >
-      <ArrowUp className="size-5" aria-hidden="true" />
+      <ArrowUp className="size-6" aria-hidden="true" />
     </button>
   )
 }
