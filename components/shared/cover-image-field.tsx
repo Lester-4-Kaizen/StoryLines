@@ -2,7 +2,8 @@
 
 import Image from 'next/image'
 import { useEffect, useState } from 'react'
-import { ImagePlus, Upload, X } from 'lucide-react'
+import { AlertTriangle, ImagePlus, Upload, X } from 'lucide-react'
+import { TitleCover } from '@/components/shared/title-cover'
 import { validateCreatorImage } from '@/lib/creator-image-upload'
 
 export function CoverImageField({
@@ -10,11 +11,19 @@ export function CoverImageField({
   pendingFile,
   onFileChange,
   onRemove,
+  layout = 'row',
+  title,
+  authorName,
 }: {
   imageUrl: string
   pendingFile: File | null
   onFileChange: (file: File | null) => void
   onRemove: () => void
+  /** `card` stacks a large cover above the upload button */
+  layout?: 'row' | 'card'
+  /** Shown on the empty cover in the `card` layout */
+  title?: string
+  authorName?: string
 }) {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [validationError, setValidationError] = useState<string | null>(null)
@@ -41,21 +50,24 @@ export function CoverImageField({
   }
 
   const displayImageUrl = previewUrl ?? imageUrl
+  const isCard = layout === 'card'
 
   return (
-    <div>
-      <p className="text-sm font-bold">
-        Cover image <span className="font-normal text-muted-foreground">(optional)</span>
+    <div className={isCard ? 'cover-card' : undefined}>
+      <p className="flow-label">
+        Cover image <span className="flow-optional">(optional)</span>
       </p>
-      <div className="mt-2 flex flex-col gap-4 rounded-lg border border-dashed border-border bg-muted/30 p-4 sm:flex-row sm:items-center">
-        <div className="relative aspect-[3/4] w-28 shrink-0 overflow-hidden rounded-lg bg-secondary">
+      <div className="flow-cover">
+        <div className="flow-cover-preview flow-woven">
           {displayImageUrl
-            ? <Image src={displayImageUrl} alt="Cover image preview" fill sizes="112px" className="object-cover" unoptimized />
-            : <div className="flex size-full items-center justify-center text-muted-foreground"><ImagePlus className="size-8" aria-hidden="true" /></div>}
+            ? <Image src={displayImageUrl} alt="Cover image preview" fill sizes={isCard ? '340px' : '120px'} className="object-cover" unoptimized />
+            : isCard
+              ? <TitleCover title={title ?? ''} authorName={authorName} />
+              : <div className="flex size-full items-center justify-center"><ImagePlus className="size-8" aria-hidden="true" /></div>}
         </div>
-        <div className="min-w-0 flex-1">
-          <label htmlFor="cover-image-file" className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border bg-background px-4 text-sm font-semibold hover:border-accent focus-within:ring-2 focus-within:ring-ring">
-            <Upload className="size-4" aria-hidden="true" />
+        <div className="flow-cover-main">
+          <label htmlFor="cover-image-file" className="studio-btn studio-btn-outline">
+            <Upload aria-hidden="true" />
             {pendingFile ? 'Choose a different image' : 'Upload cover image'}
             <input
               id="cover-image-file"
@@ -70,15 +82,20 @@ export function CoverImageField({
             />
           </label>
           {(displayImageUrl || pendingFile) && (
-            <button type="button" onClick={() => { onFileChange(null); onRemove(); setValidationError(null) }} className="ml-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-3 text-sm font-semibold text-muted-foreground hover:text-destructive">
+            <button type="button" onClick={() => { onFileChange(null); onRemove(); setValidationError(null) }} className="flow-cover-remove">
               <X className="size-4" aria-hidden="true" /> Remove
             </button>
           )}
-          <p id="cover-image-help" className="mt-2 text-xs leading-5 text-muted-foreground">
+          <p id="cover-image-help" className="flow-hint mt-2">
             Choose a PNG, JPG, or WEBP up to 20 MB. It stays local until you save. Cover art is optional.
           </p>
-          {validationError && <p id="cover-image-error" role="alert" className="mt-1 text-xs text-destructive">{validationError}</p>}
-          {pendingFile && <p className="mt-1 text-xs font-semibold text-accent">Ready to upload: {pendingFile.name}</p>}
+          {validationError && (
+            <p id="cover-image-error" role="alert" className="flow-error">
+              <AlertTriangle aria-hidden="true" />
+              {validationError}
+            </p>
+          )}
+          {pendingFile && <p className="mt-1 text-sm font-semibold break-words text-accent">Ready to upload: {pendingFile.name}</p>}
         </div>
       </div>
     </div>

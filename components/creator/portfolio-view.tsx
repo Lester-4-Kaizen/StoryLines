@@ -2,16 +2,28 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { Check, Copy, Eye, ImageOff, Sparkles } from 'lucide-react'
+import { Check, Copy, Eye, Link2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CreatorFrame } from '@/components/shared/creator-frame'
 import { EmptyState } from '@/components/shared/empty-state'
 import { Panel } from '@/components/shared/panel'
+import { SunOrMoon } from '@/components/shared/sun-or-moon'
 import { WorkCover } from '@/components/creator/work-cover'
 import { useAppState } from '@/lib/app-state'
 import { loadMyWorkAnalytics, type WorkAnalyticsEntry } from '@/lib/work-engagement'
 import { useWorks } from '@/lib/works-store'
 import type { Badge, Route } from '@/lib/types'
+
+// Decorative capiz window: a rounded arch with a centre cross and a small gold shell
+function CapizWindow() {
+  return (
+    <svg width="46" height="60" viewBox="0 0 56 72" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <rect x="2" y="2" width="52" height="68" rx="26" />
+      <path d="M28 2v68M2 36h52" />
+      <circle cx="28" cy="36" r="9" stroke="var(--sl-sun)" fill="var(--sl-terracotta-soft)" />
+    </svg>
+  )
+}
 
 export function PortfolioView({ badges: _badges, go }: { badges: Badge[]; go: (route: Route) => void }) {
   const { works, hydrated, loadError, refreshWorks } = useWorks()
@@ -55,20 +67,23 @@ export function PortfolioView({ badges: _badges, go }: { badges: Badge[]; go: (r
 
   return (
     <CreatorFrame eyebrow="Artist studio / portfolio" title="Portfolio mo." go={go}>
-      <Panel className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-        <div className="min-w-0">
-          <h2 className="font-serif text-xl font-bold">Your public portfolio</h2>
-          <p className="mt-1 truncate text-xs text-muted-foreground">
+      <Panel className="studio-card studio-public">
+        <span className="studio-icon-tile">
+          <Link2 aria-hidden="true" />
+        </span>
+        <div className="studio-public-main">
+          <h2 className="font-serif">Your public portfolio</h2>
+          <p className="studio-card-text">
             Your public creator profile · This is what visitors and collaborators can see.
           </p>
         </div>
-        <div className="flex shrink-0 gap-2">
-          <Button type="button" variant="outline" onClick={() => void copyPortfolioLink()} className="min-h-10 rounded-full">
+        <div className="studio-public-actions">
+          <Button type="button" variant="outline" onClick={() => void copyPortfolioLink()} className="studio-btn studio-btn-outline">
             {copied ? <Check data-icon="inline-start" /> : <Copy data-icon="inline-start" />}
             {copied ? 'Copied' : 'Copy link'}
           </Button>
-          <Link href={portfolioPath} className="inline-flex min-h-10 items-center rounded-full bg-accent px-4 text-xs font-bold text-accent-foreground hover:brightness-95">
-            View as visitor <Eye className="ml-1.5 size-3.5" aria-hidden="true" />
+          <Link href={portfolioPath} className="studio-btn studio-btn-primary">
+            View as visitor <Eye aria-hidden="true" />
           </Link>
         </div>
       </Panel>
@@ -83,9 +98,9 @@ export function PortfolioView({ badges: _badges, go }: { badges: Badge[]; go: (r
       {copyError && <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-xs text-destructive">{copyError}</p>}
 
       <section aria-labelledby="published-comics-title">
-        <div className="mb-3">
-          <h2 id="published-comics-title" className="font-serif text-2xl font-bold">Published comics</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Your published comic projects will appear here.</p>
+        <div className="mb-3.5">
+          <h2 id="published-comics-title" className="studio-heading font-serif">Published comics</h2>
+          <p className="studio-card-text">Your published comic projects will appear here.</p>
         </div>
         {!hydrated ? (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" aria-label="Loading portfolio">
@@ -97,13 +112,15 @@ export function PortfolioView({ badges: _badges, go }: { badges: Badge[]; go: (r
             <Button type="button" variant="outline" onClick={() => void refreshWorks()} className="min-h-10 rounded-full">Try again</Button>
           </Panel>
         ) : publishedComics.length === 0 ? (
-          <EmptyState
-            icon={<ImageOff />}
-            title="No published comics yet"
-            message="Published comic projects will show in your public portfolio. Comic creation is currently unavailable while image hosting is unsupported."
-            action="View your works"
-            onAction={() => go('/create/works')}
-          />
+          <div className="studio-empty">
+            <EmptyState
+              icon={<CapizWindow />}
+              title="No published comics yet"
+              message="Published comic projects will show in your public portfolio. Comic creation is currently unavailable while image hosting is unsupported."
+              action="View your works"
+              onAction={() => go('/create/works')}
+            />
+          </div>
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {publishedComics.map((work) => {
@@ -124,18 +141,18 @@ export function PortfolioView({ badges: _badges, go }: { badges: Badge[]; go: (r
         )}
       </section>
 
-      <section className="flex flex-col gap-3 rounded-2xl border border-border bg-secondary/60 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-        <div className="flex items-start gap-3">
-          <Sparkles className="mt-1 size-5 shrink-0 text-accent" aria-hidden="true" />
-          <div>
-            <span className="eyebrow">Coming soon</span>
-            <h2 className="mt-1 font-serif text-xl font-bold">Standalone artwork</h2>
-            <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
-              Illustrations, covers, and character designs will have their own gallery. Until then, published comics are featured here.
-            </p>
-          </div>
+      <section className="studio-soon">
+        <span className="studio-icon-tile">
+          <SunOrMoon />
+        </span>
+        <div className="studio-soon-main">
+          <span className="eyebrow">Coming soon</span>
+          <h2 className="mt-1 font-serif">Standalone artwork</h2>
+          <p className="studio-card-text max-w-2xl">
+            Illustrations, covers, and character designs will have their own gallery. Until then, published comics are featured here.
+          </p>
         </div>
-        <span className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-full border border-border bg-card px-4 text-xs font-bold text-muted-foreground">
+        <span className="studio-soon-note">
           Artwork publishing is not available yet
         </span>
       </section>

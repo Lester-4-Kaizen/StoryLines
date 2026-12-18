@@ -23,12 +23,12 @@ export default function Page() {
   }, [hydrated, work, router])
 
   if (!hydrated) {
-    return <div className="mx-auto flex w-full max-w-4xl flex-col gap-4" aria-label="Loading work editor">
+    return <div className="sl-page mx-auto flex w-full max-w-4xl flex-col gap-4" aria-label="Loading work editor">
       {[0, 1, 2].map((item) => <div key={item} className="h-20 animate-pulse rounded-xl bg-card motion-reduce:animate-none" />)}
     </div>
   }
   if (loadError) {
-    return <div role="alert" className="mx-auto flex w-full max-w-xl flex-col items-start gap-4 rounded-xl border border-destructive/40 bg-destructive/5 p-5">
+    return <div role="alert" className="sl-page mx-auto flex w-full max-w-xl flex-col items-start gap-4 rounded-xl border border-destructive/40 bg-destructive/5 p-5">
       <p className="text-sm text-destructive">{loadError}</p>
       <Button type="button" variant="outline" onClick={() => void refreshWorks()}>Try again</Button>
     </div>

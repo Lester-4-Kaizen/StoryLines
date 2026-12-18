@@ -457,7 +457,7 @@ export function ComicEditorView({ go, work }: { go: (route: Route) => void; work
         </aside>
       </div>
       {deleteOpen && savedWork && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setDeleteOpen(false) }}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--sl-modal-scrim)] p-4" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setDeleteOpen(false) }}>
           <section role="alertdialog" aria-modal="true" aria-labelledby="delete-comic-project-title" className="w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-2xl">
             <h2 id="delete-comic-project-title" className="font-serif text-xl font-bold">Delete this project?</h2>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">Permanent na mabubura ang “{savedWork.title}” at lahat ng comic pages nito. Hindi ito maibabalik.</p>

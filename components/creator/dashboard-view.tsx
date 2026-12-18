@@ -6,15 +6,16 @@ import {
   ArrowRight,
   BookOpen,
   Check,
-  Circle,
   Eye,
   Heart,
+  ImageIcon,
   PenLine,
   RefreshCw,
   UsersRound,
 } from 'lucide-react'
 import { CreatorFrame } from '@/components/shared/creator-frame'
 import { EmptyState } from '@/components/shared/empty-state'
+import { InabelPattern } from '@/components/shared/inabel-pattern'
 import { Panel } from '@/components/shared/panel'
 import { WorkCover } from '@/components/creator/work-cover'
 import { useAppState } from '@/lib/app-state'
@@ -99,6 +100,8 @@ export function DashboardView({ go }: { go: (route: Route) => void }) {
     { label: 'Open for collaboration', done: profile?.open_for_collaboration ?? false },
   ]
 
+  const stepsDone = profileSteps.filter((step) => step.done).length
+
   return (
     <CreatorFrame eyebrow="Creator studio" title="Tahanan ng mga likha mo." go={go}>
       {loadError && (
@@ -110,17 +113,17 @@ export function DashboardView({ go }: { go: (route: Route) => void }) {
         </div>
       )}
 
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Creator overview">
+      <section className="studio-stats" aria-label="Creator overview">
         {metrics.map(({ label, value, description, Icon }) => (
-          <Panel key={label} className="p-4">
-            <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">{label}</span>
-            <div className="mt-2 flex items-end justify-between gap-2">
-              <p className="font-serif text-4xl font-bold leading-none">
-                {value === null || (statsLoading && (label.startsWith('Reads') || label === 'Followers')) ? '—' : value.toLocaleString()}
-              </p>
-              <Icon className="mb-1 size-4 text-accent" aria-hidden="true" />
-            </div>
-            <p className="mt-2 text-xs text-muted-foreground">{description}</p>
+          <Panel key={label} className="studio-card studio-stat">
+            <span className="studio-label studio-stat-label">{label}</span>
+            <p className="studio-stat-number">
+              {value === null || (statsLoading && (label.startsWith('Reads') || label === 'Followers')) ? '—' : value.toLocaleString()}
+            </p>
+            <span className="studio-stat-icon">
+              <Icon aria-hidden="true" />
+            </span>
+            <p className="studio-stat-text">{description}</p>
           </Panel>
         ))}
       </section>
@@ -130,14 +133,14 @@ export function DashboardView({ go }: { go: (route: Route) => void }) {
         </p>
       )}
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.9fr)_minmax(16rem,.85fr)]">
-        <Panel className="p-4 sm:p-5">
-          <div className="flex items-start justify-between gap-3 border-b border-border pb-3">
+      <div className="studio-columns">
+        <Panel className="studio-card">
+          <div className="flex flex-wrap items-end justify-between gap-x-3">
             <div>
-              <h2 className="font-serif text-2xl font-bold">Pick up where you left off</h2>
-              <p className="mt-1 text-sm text-muted-foreground">Recent work and drafts from your studio.</p>
+              <h2 className="studio-card-title font-serif">Pick up where you left off</h2>
+              <p className="studio-card-text">Recent work and drafts from your studio.</p>
             </div>
-            <Link href="/create/works" className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-full px-2 text-sm font-bold text-accent hover:bg-secondary">
+            <Link href="/create/works" className="inline-flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-bold text-accent hover:underline">
               View all <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
           </div>
@@ -153,58 +156,84 @@ export function DashboardView({ go }: { go: (route: Route) => void }) {
               <EmptyState icon={<BookOpen />} title="Your studio is ready" message="Start with a story and it will appear here as you work." action="Write a story" onAction={() => go('/create/works/new')} />
             </div>
           ) : (
-            <div className="divide-y divide-border">
+            <div className="mt-5 flex flex-col gap-3.5">
               {recent.map((work) => (
-                <article key={work.id} className="flex flex-wrap items-center gap-3 py-3 first:pt-4">
-                  <WorkCover src={work.coverImageUrl} title={work.title} className="size-12 rounded-lg" />
-                  <div className="min-w-0 flex-1">
-                    <Link href={`/create/works/${work.id}`} className="block truncate text-sm font-bold hover:text-accent">{work.title}</Link>
-                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-                      <span className="rounded-full bg-secondary px-2 py-0.5 capitalize">{work.type}</span>
-                      <span className="rounded-full bg-secondary px-2 py-0.5">{work.status}</span>
-                      <span>{work.chapters?.length ?? 0} chapters</span>
+                <article key={work.id} className="studio-recent">
+                  <WorkCover src={work.coverImageUrl} title={work.title} className="studio-recent-cover" />
+                  <div className="studio-recent-main">
+                    <Link href={`/create/works/${work.id}`} className="studio-work-title">{work.title}</Link>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      <span className="studio-pill studio-pill-type">{work.type}</span>
+                      <span className={`studio-pill studio-pill-${work.status.toLowerCase()}`}>{work.status}</span>
+                      <span className="studio-work-meta">{work.chapters?.length ?? 0} chapters</span>
                     </div>
                   </div>
-                  <div className="flex shrink-0 gap-2">
-                    <Link href={`/create/works/${work.id}`} className="inline-flex min-h-9 items-center rounded-full bg-accent px-3 text-xs font-bold text-accent-foreground hover:brightness-95">
-                      {work.type === 'story' ? 'Continue writing' : 'Manage'}
-                    </Link>
-                  </div>
+                  <Link href={`/create/works/${work.id}`} className="studio-btn studio-btn-primary">
+                    <PenLine aria-hidden="true" />
+                    {work.type === 'story' ? 'Continue writing' : 'Manage'}
+                  </Link>
                 </article>
               ))}
-              <div className="pt-3 text-center">
-                <Link href="/create/works" className="text-xs font-bold text-accent hover:underline">See all your works</Link>
-              </div>
+              <Link href="/create/works" className="studio-btn studio-btn-dashed">
+                See all your works
+                <ArrowRight aria-hidden="true" />
+              </Link>
             </div>
           )}
         </Panel>
 
-        <aside className="flex flex-col gap-3">
-          <Panel className="p-4">
-            <h2 className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Start something new</h2>
-            <div className="mt-3 flex flex-col gap-2">
-              <button type="button" onClick={() => go('/create/works/new')} className="rounded-xl border border-border bg-secondary/60 p-3 text-left transition hover:border-accent/50">
-                <span className="block text-sm font-bold">Write a story</span>
-                <span className="mt-0.5 block text-xs text-muted-foreground">Build it chapter by chapter</span>
+        <aside className="flex min-w-0 flex-col gap-4">
+          <Panel className="studio-card">
+            <h2 className="studio-label">Start something new</h2>
+            <div className="mt-3.5 flex flex-col gap-2.5">
+              <button type="button" onClick={() => go('/create/works/new')} className="studio-start studio-start-ready">
+                <span className="studio-start-icon">
+                  <PenLine aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <strong>Write a story</strong>
+                  Build it chapter by chapter
+                </span>
+                <ArrowRight aria-hidden="true" />
               </button>
-              <div className="rounded-xl border border-border/70 bg-muted/50 p-3" aria-disabled="true">
-                <span className="block text-sm font-bold text-muted-foreground">Publish a comic</span>
-                <span className="mt-0.5 block text-xs text-muted-foreground">Unavailable while comic image hosting is unsupported</span>
+              <div className="studio-start" aria-disabled="true">
+                <span className="studio-start-icon">
+                  <ImageIcon aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <strong>Publish a comic</strong>
+                  Unavailable while comic image hosting is unsupported
+                </span>
+                <span className="studio-pill studio-pill-type" aria-hidden="true">Soon</span>
               </div>
-              <div className="rounded-xl border border-border/70 bg-muted/50 p-3" aria-disabled="true">
-                <span className="block text-sm font-bold text-muted-foreground">Share artwork</span>
-                <span className="mt-0.5 block text-xs text-muted-foreground">Standalone artwork publishing is coming later</span>
+              <div className="studio-start" aria-disabled="true">
+                <span className="studio-start-icon">
+                  <ImageIcon aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <strong>Share artwork</strong>
+                  Standalone artwork publishing is coming later
+                </span>
+                <span className="studio-pill studio-pill-type" aria-hidden="true">Soon</span>
               </div>
             </div>
           </Panel>
 
-          <Panel className="p-4">
-            <h2 className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Make your profile shine</h2>
-            <ul className="mt-3 flex flex-col gap-2.5">
+          <Panel className="studio-card">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="studio-label">Make your profile shine</h2>
+              <span className="studio-count">{stepsDone} / {profileSteps.length}</span>
+            </div>
+            <div className="studio-progress mt-2.5" aria-hidden="true">
+              <div style={{ width: `${(stepsDone / profileSteps.length) * 100}%` }} />
+            </div>
+            <ul className="mt-4 flex flex-col gap-3">
               {profileSteps.map((step) => (
                 <li key={step.label}>
-                  <Link href="/settings/account" className="flex items-center gap-2 text-xs hover:text-accent">
-                    {step.done ? <Check className="size-4 shrink-0 text-accent" aria-label="Complete" /> : <Circle className="size-4 shrink-0 text-muted-foreground" aria-label="Incomplete" />}
+                  <Link href="/settings/account" className={`studio-step ${step.done ? 'studio-step-done' : ''}`}>
+                    <span className="studio-step-mark" role="img" aria-label={step.done ? 'Complete' : 'Incomplete'}>
+                      {step.done && <Check aria-hidden="true" />}
+                    </span>
                     <span>{step.label}</span>
                   </Link>
                 </li>
@@ -212,11 +241,12 @@ export function DashboardView({ go }: { go: (route: Route) => void }) {
             </ul>
           </Panel>
 
-          <div className="rounded-2xl bg-primary p-4 text-primary-foreground">
-            <h2 className="font-serif text-xl font-bold">Need a cover artist or co-writer?</h2>
-            <p className="mt-1 text-xs leading-5 text-primary-foreground/75">Meet creators and find your next creative partner.</p>
-            <Link href="/collaborate" className="mt-3 inline-flex min-h-9 items-center rounded-full bg-background px-3 text-xs font-bold text-foreground hover:bg-secondary">
-              Find collaborators <Heart className="ml-1.5 size-3.5" aria-hidden="true" />
+          <div className="studio-collab">
+            <InabelPattern id="studio-collab-inabel" className="studio-collab-pattern" />
+            <h2 className="font-serif">Need a cover artist or co-writer?</h2>
+            <p>Meet creators and find your next creative partner.</p>
+            <Link href="/collaborate" className="studio-btn studio-btn-cream">
+              Find collaborators <Heart aria-hidden="true" />
             </Link>
           </div>
         </aside>

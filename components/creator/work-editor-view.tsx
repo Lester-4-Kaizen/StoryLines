@@ -142,7 +142,7 @@ export function WorkEditorView({ work, go }: { work: Work; go: (route: Route) =>
       </Panel>
       {confirmDelete && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-primary/45 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--sl-modal-scrim)] p-4"
           onClick={(event) => {
             if (event.target === event.currentTarget) setConfirmDelete(false)
           }}

@@ -60,22 +60,19 @@ export function AnalyticsView({ go }: { go: (route: Route) => void }) {
 
   return (
     <CreatorFrame eyebrow="Creator studio / analytics" title="Your stories, in motion." go={go}>
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-        <div>
-          <p className="max-w-xl text-sm leading-6 text-muted-foreground">
-            A clear look at your published work and the readers finding it.
-          </p>
-        </div>
-        <div className="flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-full border border-border bg-card p-1" aria-label="Analytics period">
+      <div className="studio-period-row">
+        <p className="text-base text-muted-foreground">
+          A clear look at your published work and the readers finding it.
+        </p>
+        <div className="ranking-periods" role="radiogroup" aria-label="Analytics period">
           {PERIODS.map((item) => (
             <button
               key={item}
               type="button"
               onClick={() => setPeriod(item)}
-              aria-pressed={period === item}
-              className={`min-h-10 shrink-0 rounded-full px-3 text-xs font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-                period === item ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'
-              }`}
+              role="radio"
+              aria-checked={period === item}
+              className="ranking-period"
             >
               {item}
             </button>
@@ -90,28 +87,32 @@ export function AnalyticsView({ go }: { go: (route: Route) => void }) {
         </div>
       )}
 
-      <section aria-label="Creator analytics overview" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label="Creator analytics overview" className="studio-stats">
         {metrics.map((metric) => (
-          <Panel key={metric.label} className="p-4 sm:p-5">
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{metric.label}</span>
-              <span className="text-accent">{metric.icon}</span>
-            </div>
-            <p className="mt-3 font-serif text-4xl font-bold">
+          <Panel key={metric.label} className="studio-card studio-stat">
+            <span className="studio-label studio-stat-label">{metric.label}</span>
+            <p className="studio-stat-number">
               {metric.ready ? metric.value.toLocaleString() : '—'}
             </p>
+            <span className="studio-stat-icon">{metric.icon}</span>
           </Panel>
         ))}
       </section>
 
-      <Panel className="p-4 sm:p-5">
-        <div className="flex flex-col justify-between gap-2 border-b border-border pb-4 sm:flex-row sm:items-end">
+      <Panel className="studio-card">
+        <div className="studio-performance-head">
           <div>
-            <h2 className="font-serif text-2xl font-bold">Work performance</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <h2 className="studio-card-title font-serif">Work performance</h2>
+            <p className="studio-card-text">
               Reads per published story or comic · {period.toLowerCase()}
             </p>
           </div>
+          {!analyticsLoading && !analyticsError && analytics.length > 0 && (
+            <div className="studio-totals">
+              <span>Total reads: <strong>{totalViews.toLocaleString()}</strong></span>
+              <span>Total likes: <strong>{totalLikes.toLocaleString()}</strong></span>
+            </div>
+          )}
         </div>
 
         {analyticsLoading ? (
@@ -135,14 +136,14 @@ export function AnalyticsView({ go }: { go: (route: Route) => void }) {
           </div>
         ) : (
           <>
-            <div className="mt-5 overflow-x-auto rounded-2xl border border-border bg-secondary/30 p-3 sm:p-5">
+            <div className="studio-chart mt-5">
               <div className="mb-3 flex items-center justify-between gap-3">
                 <div>
-                  <h3 className="text-sm font-bold">Reads by work</h3>
-                  <p className="mt-0.5 text-xs text-muted-foreground">Compare published stories and comics · {period.toLowerCase()}</p>
+                  <h3 className="text-base font-bold">Reads by work</h3>
+                  <p className="mt-0.5 text-[13px] text-muted-foreground">Compare published stories and comics · {period.toLowerCase()}</p>
                 </div>
-                <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
-                  <span className="size-2.5 rounded-sm bg-accent" aria-hidden="true" />
+                <span className="inline-flex shrink-0 items-center gap-2 text-[13px] text-muted-foreground">
+                  <span className="studio-chart-swatch" aria-hidden="true" />
                   Reads
                 </span>
               </div>
@@ -170,8 +171,8 @@ export function AnalyticsView({ go }: { go: (route: Route) => void }) {
                         const y = plotTop + (plotHeight * index) / (ticks.length - 1)
                         return (
                           <g key={`${tick}-${index}`}>
-                            <line x1={plotLeft} y1={y} x2={plotRight} y2={y} stroke="currentColor" strokeOpacity="0.12" strokeDasharray={index === ticks.length - 1 ? undefined : '4 5'} />
-                            <text x={plotLeft - 9} y={y + 4} textAnchor="end" className="fill-muted-foreground" fontSize="11">
+                            <line x1={plotLeft} y1={y} x2={plotRight} y2={y} className="studio-chart-grid" strokeDasharray={index === ticks.length - 1 ? undefined : '4 5'} />
+                            <text x={plotLeft - 9} y={y + 4} textAnchor="end" className="studio-chart-axis">
                               {tick.toLocaleString()}
                             </text>
                           </g>
@@ -180,23 +181,28 @@ export function AnalyticsView({ go }: { go: (route: Route) => void }) {
                       {analytics.map((work, index) => {
                         const center = plotLeft + interval * (index + 0.5)
                         const barHeight = (work.view_count / chartMax) * plotHeight
+                        const barLeft = center - barWidth / 2
+                        const barTop = plotBottom - barHeight
+                        const radius = Math.min(6, barHeight)
                         const label = work.title.length > 12 ? `${work.title.slice(0, 11)}…` : work.title
                         return (
                           <g key={work.work_id}>
-                            <rect
-                              x={center - barWidth / 2}
-                              y={plotBottom - barHeight}
-                              width={barWidth}
-                              height={barHeight}
-                              rx="6"
-                              className="fill-accent"
+                            <path
+                              d={[
+                                `M${barLeft} ${plotBottom}V${barTop + radius}`,
+                                `q0 ${-radius} ${radius} ${-radius}`,
+                                `h${barWidth - radius * 2}`,
+                                `q${radius} 0 ${radius} ${radius}`,
+                                `V${plotBottom}Z`,
+                              ].join('')}
+                              className="studio-chart-bar"
                             >
                               <title>{`${work.title}: ${work.view_count.toLocaleString()} reads`}</title>
-                            </rect>
-                            <text x={center} y={plotBottom + 20} textAnchor="middle" className="fill-foreground" fontSize="11" fontWeight="600">
+                            </path>
+                            <text x={center} y={plotBottom + 20} textAnchor="middle" className="studio-chart-name">
                               {label}
                             </text>
-                            <text x={center} y={plotBottom + 37} textAnchor="middle" className="fill-muted-foreground" fontSize="10">
+                            <text x={center} y={plotBottom + 37} textAnchor="middle" className="studio-chart-axis">
                               {work.view_count.toLocaleString()} reads
                             </text>
                           </g>
@@ -213,39 +219,33 @@ export function AnalyticsView({ go }: { go: (route: Route) => void }) {
               </ul>
             </div>
 
-            <div className="mt-4 space-y-4">
+            <div className="mt-4 space-y-3">
               {analytics.map((work) => {
                 const barWidth = maxViews > 0 ? (work.view_count / maxViews) * 100 : 0
                 const creatorWork = works.find((item) => item.id === work.work_id)
                 return (
-                  <article key={work.work_id} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(10rem,.8fr)_auto] sm:items-center sm:gap-5">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <WorkCover src={creatorWork?.coverImageUrl} title={work.title} className="size-12 rounded-lg" />
+                  <article key={work.work_id} className="studio-performance">
+                    <div className="studio-performance-work">
+                      <WorkCover src={creatorWork?.coverImageUrl} title={work.title} className="studio-performance-cover" />
                       <div className="min-w-0">
-                        <Link href={`/works/${encodeURIComponent(work.work_id)}`} className="block truncate text-sm font-bold hover:text-accent hover:underline">{work.title}</Link>
-                        <p className="mt-0.5 text-xs text-muted-foreground">{work.work_type === 'story' ? 'Story' : 'Comic'}</p>
+                        <Link href={`/works/${encodeURIComponent(work.work_id)}`} className="block truncate font-bold hover:text-accent hover:underline">{work.title}</Link>
+                        <span className="studio-pill studio-pill-type mt-1 inline-block">{work.work_type === 'story' ? 'Story' : 'Comic'}</span>
                       </div>
                     </div>
-                    <div className="flex items-center gap-3">
-                      <div
-                        className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-secondary"
-                        role="img"
-                        aria-label={`${work.view_count.toLocaleString()} reads, ${maxViews > 0 ? Math.round(barWidth) : 0}% of the most-read work`}
-                      >
-                        <div className="h-full rounded-full bg-accent transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${barWidth}%` }} />
-                      </div>
-                      <span className="w-12 text-right text-xs font-bold tabular-nums">{work.view_count.toLocaleString()}</span>
+                    <div
+                      className="studio-progress"
+                      role="img"
+                      aria-label={`${work.view_count.toLocaleString()} reads, ${maxViews > 0 ? Math.round(barWidth) : 0}% of the most-read work`}
+                    >
+                      <div className="transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${barWidth}%` }} />
                     </div>
-                    <div className="flex items-center gap-4 text-xs text-muted-foreground sm:justify-end">
-                      <span className="inline-flex items-center gap-1"><Heart className="size-3.5" aria-hidden="true" />{work.like_count.toLocaleString()}</span>
+                    <div className="studio-performance-stats">
+                      <span><Eye aria-hidden="true" /><strong>{work.view_count.toLocaleString()}</strong></span>
+                      <span><Heart aria-hidden="true" /><strong>{work.like_count.toLocaleString()}</strong></span>
                     </div>
                   </article>
                 )
               })}
-            </div>
-            <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 border-t border-border pt-4 text-xs text-muted-foreground">
-              <span>Total reads: <strong className="text-foreground">{totalViews.toLocaleString()}</strong></span>
-              <span>Total likes: <strong className="text-foreground">{totalLikes.toLocaleString()}</strong></span>
             </div>
           </>
         )}
