@@ -19,6 +19,9 @@ type WorksState = {
   addWork: (work: Omit<Work, 'id' | 'createdAt'>) => Promise<Work>
   updateWork: (id: string, patch: Partial<Work>) => Promise<void>
   deleteWork: (id: string) => Promise<void>
+  reorderChapters: (id: string, fromIndex: number, toIndex: number) => Promise<void>
+  /** False until migration 20261027002500 (chapter header images and scheduling) is applied */
+  chapterExtras: boolean
 }
 
 const WorksContext = createContext<WorksState | null>(null)
@@ -53,6 +56,56 @@ function creatorWorksErrorMessage(error: unknown, stage: string) {
     : description
 }
 
+// Chapter header images and scheduling need migration 20261027002500. Until it is
+// applied, chapters load and save without those columns, and the editor hides both features.
+let chapterExtrasAvailable = true
+const CHAPTER_COLUMNS = 'id, work_id, chapter_number, title, body, author_note'
+
+function isMissingColumnError(error: unknown) {
+  const code = typeof error === 'object' && error !== null && 'code' in error ? String(Reflect.get(error, 'code')) : ''
+  return code === '42703' || code === 'PGRST204'
+}
+
+export function isChapterScheduled(chapter: { publishAt?: string }) {
+  return Boolean(chapter.publishAt && Date.parse(chapter.publishAt) > Date.now())
+}
+
+function chapterRow(workId: string, chapter: NonNullable<Work['chapters']>[number], published: boolean) {
+  const scheduled = isChapterScheduled(chapter)
+  return {
+    work_id: workId,
+    chapter_number: chapter.number,
+    title: chapter.title,
+    body: chapter.body,
+    author_note: chapter.authorNote ?? '',
+    is_published: published && !scheduled,
+    ...(chapterExtrasAvailable
+      ? { header_image_url: chapter.headerImageUrl || null, publish_at: scheduled ? chapter.publishAt : null }
+      : {}),
+  }
+}
+
+// Saves a story's chapters in the order given. Saved chapters are matched by id, so a
+// chapter that moved keeps its row, and with it its comments, reactions and reading
+// progress. (work_id, chapter_number) is unique, so moved rows first get a temporary number.
+const TEMPORARY_CHAPTER_OFFSET = 100000
+
+async function renumberChapter(
+  supabase: ReturnType<typeof getSupabaseClient>,
+  workId: string,
+  from: number,
+  to: number,
+) {
+  const { data, error } = await supabase
+    .from('creator_work_chapters')
+    .update({ chapter_number: to })
+    .eq('work_id', workId)
+    .eq('chapter_number', from)
+    .select('id')
+  if (error) throw error
+  if (!data?.length) throw new Error('Hindi ma-ayos ang mga kabanata. I-refresh ang pahina at subukan ulit.')
+}
+
 async function saveChapters(
   supabase: ReturnType<typeof getSupabaseClient>,
   workId: string,
@@ -64,23 +117,37 @@ async function saveChapters(
     .select('id, chapter_number')
     .eq('work_id', workId)
   if (lookupError) throw lookupError
-  const chapterNumbers = chapters.map((chapter) => chapter.number)
-  const deletedIds = existing.filter((chapter) => !chapterNumbers.includes(chapter.chapter_number)).map((chapter) => chapter.id)
+
+  // Match each chapter to its saved row: by id, or by number for a chapter loaded
+  // before ids were kept.
+  const rowsById = new Map(existing.map((row) => [row.id as string, row.chapter_number as number]))
+  const claimed = new Set<string>()
+  const targets = chapters.map((chapter, index) => {
+    let id = chapter.id && rowsById.has(chapter.id) ? chapter.id : undefined
+    if (!id) {
+      const byNumber = existing.find((row) => row.chapter_number === chapter.number && !chapters.some((other) => other.id === row.id))
+      if (byNumber && !claimed.has(byNumber.id)) id = byNumber.id
+    }
+    if (id) claimed.add(id)
+    return { id, to: index + 1 }
+  })
+
+  const deletedIds = existing.filter((row) => !claimed.has(row.id)).map((row) => row.id)
   if (deletedIds.length) {
     const { error } = await supabase.from('creator_work_chapters').delete().in('id', deletedIds)
     if (error) throw error
   }
+
+  const moves = targets
+    .filter((target): target is { id: string; to: number } => Boolean(target.id))
+    .map((target) => ({ from: rowsById.get(target.id)!, to: target.to }))
+    .filter((move) => move.from !== move.to)
+  for (const move of moves) await renumberChapter(supabase, workId, move.from, TEMPORARY_CHAPTER_OFFSET + move.to)
+  for (const move of moves) await renumberChapter(supabase, workId, TEMPORARY_CHAPTER_OFFSET + move.to, move.to)
+
   if (!chapters.length) return
   const { error } = await supabase.from('creator_work_chapters').upsert(
-    chapters.map((chapter) => ({
-      work_id: workId,
-      chapter_number: chapter.number,
-      title: chapter.title,
-      body: chapter.body,
-      author_note: chapter.authorNote ?? '',
-      is_published: published,
-      updated_at: new Date().toISOString(),
-    })),
+    chapters.map((chapter, index) => ({ ...chapterRow(workId, { ...chapter, number: index + 1 }, published), updated_at: new Date().toISOString() })),
     { onConflict: 'work_id,chapter_number' },
   )
   if (error) throw error
@@ -125,6 +192,7 @@ async function saveComicPages(
 export function WorksProvider({ children }: { children: ReactNode }) {
   const [works, setWorks] = useState<Work[]>([])
   const [hydrated, setHydrated] = useState(false)
+  const [chapterExtras, setChapterExtras] = useState(chapterExtrasAvailable)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [draft, setDraftState] = useState<Partial<Work> | null>(null)
 
@@ -162,14 +230,33 @@ export function WorksProvider({ children }: { children: ReactNode }) {
 
       const storyIds = workRows.filter((work) => work.type === 'story').map((work) => work.id)
       stage = 'loading story chapters'
-      const { data: chapterRows, error: chapterError } = storyIds.length
-        ? await supabase
-          .from('creator_work_chapters')
-          .select('work_id, chapter_number, title, body, author_note')
-          .in('work_id', storyIds)
-          .order('chapter_number', { ascending: true })
+      const loadChapters = (columns: string) => supabase
+        .from('creator_work_chapters')
+        .select(columns)
+        .in('work_id', storyIds)
+        .order('chapter_number', { ascending: true })
+        .returns<{
+          id: string
+          work_id: string
+          chapter_number: number
+          title: string
+          body: string
+          author_note: string | null
+          header_image_url?: string | null
+          publish_at?: string | null
+        }[]>()
+      let { data: chapterRows, error: chapterError } = storyIds.length
+        ? await loadChapters(`${CHAPTER_COLUMNS}, header_image_url, publish_at`)
         : { data: [], error: null }
+      if (chapterError && isMissingColumnError(chapterError)) {
+        chapterExtrasAvailable = false
+        ;({ data: chapterRows, error: chapterError } = await loadChapters(CHAPTER_COLUMNS))
+      } else if (!chapterError && storyIds.length) {
+        chapterExtrasAvailable = true
+      }
+      setChapterExtras(chapterExtrasAvailable)
       if (chapterError) throw chapterError
+      chapterRows ??= []
 
       const comicIds = workRows.filter((work) => work.type === 'comic').map((work) => work.id)
       stage = 'loading comic pages'
@@ -198,10 +285,13 @@ export function WorksProvider({ children }: { children: ReactNode }) {
       for (const chapter of chapterRows) {
         const chapters = chaptersByWork.get(chapter.work_id) ?? []
         chapters.push({
+          id: chapter.id,
           number: chapter.chapter_number,
           title: chapter.title,
           body: chapter.body,
           authorNote: chapter.author_note ?? '',
+          headerImageUrl: chapter.header_image_url ?? undefined,
+          publishAt: chapter.publish_at ?? undefined,
         })
         chaptersByWork.set(chapter.work_id, chapters)
       }
@@ -289,14 +379,7 @@ export function WorksProvider({ children }: { children: ReactNode }) {
       : [])
     if (work.type === 'story' && chapters.length) {
       const { error: chapterError } = await supabase.from('creator_work_chapters').insert(
-        chapters.map((chapter) => ({
-          work_id: data.id,
-          chapter_number: chapter.number,
-          title: chapter.title,
-          body: chapter.body,
-          author_note: chapter.authorNote ?? '',
-          is_published: work.status !== 'Draft',
-        })),
+        chapters.map((chapter) => chapterRow(data.id, chapter, work.status !== 'Draft')),
       )
       if (chapterError) {
         const { error: cleanupError } = await supabase.from('creator_works').delete().eq('id', data.id)
@@ -402,6 +485,44 @@ export function WorksProvider({ children }: { children: ReactNode }) {
     setWorks((current) => current.map((work) => (work.id === id ? { ...work, ...patch, authorId: user.id } : work)))
   }
 
+  // Moves one saved chapter to a new place. The saved rows keep their ids, so comments,
+  // reactions and reading progress stay with the chapter they were written for.
+  // (work_id, chapter_number) is unique, so every moved row first gets a temporary
+  // number, then its final one.
+  const reorderChapters = async (id: string, fromIndex: number, toIndex: number) => {
+    const supabase = getSupabaseClient()
+    const { data: { user }, error: userError } = await supabase.auth.getUser()
+    if (userError) throw userError
+    if (!user) throw new Error('Mag-log in ulit bago ayusin ang mga kabanata.')
+    const current = works.find((work) => work.id === id)
+    if (!current) throw new Error('Hindi na makita ang work na ito.')
+    if (current.authorId !== 'me' && current.authorId !== user.id) {
+      throw new Error('Hindi mo puwedeng ayusin ang work ng ibang account.')
+    }
+    const chapters = current.chapters ?? []
+    if (fromIndex === toIndex || !chapters[fromIndex] || toIndex < 0 || toIndex >= chapters.length) return
+
+    const reordered = [...chapters]
+    const [moved] = reordered.splice(fromIndex, 1)
+    reordered.splice(toIndex, 0, moved)
+    const changes = reordered
+      .map((chapter, index) => ({ from: chapter.number, to: index + 1 }))
+      .filter((change) => change.from !== change.to)
+    try {
+      for (const change of changes) await renumberChapter(supabase, id, change.from, TEMPORARY_CHAPTER_OFFSET + change.to)
+      for (const change of changes) await renumberChapter(supabase, id, TEMPORARY_CHAPTER_OFFSET + change.to, change.to)
+    } catch (error) {
+      await refreshWorks()
+      throw error
+    }
+
+    setWorks((list) => list.map((work) => (
+      work.id === id
+        ? { ...work, chapters: reordered.map((chapter, index) => ({ ...chapter, number: index + 1 })) }
+        : work
+    )))
+  }
+
   const deleteWork = async (id: string) => {
     const supabase = getSupabaseClient()
     const { data: { user }, error: userError } = await supabase.auth.getUser()
@@ -434,7 +555,7 @@ export function WorksProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <WorksContext.Provider value={{ works, hydrated, loadError, refreshWorks, draft, setDraft, clearDraft, addWork, updateWork, deleteWork }}>
+    <WorksContext.Provider value={{ works, hydrated, loadError, refreshWorks, draft, setDraft, clearDraft, addWork, updateWork, deleteWork, reorderChapters, chapterExtras }}>
       {children}
     </WorksContext.Provider>
   )

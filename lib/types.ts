@@ -42,7 +42,18 @@ export type Work = {
   // Story-specific — the chapter text captured in the Story editor.
   chapterTitle?: string
   chapterBody?: string
-  chapters?: { number: number; title: string; body: string; authorNote?: string }[]
+  chapters?: {
+    /** The saved row's id; missing for a chapter that was never saved */
+    id?: string
+    number: number
+    title: string
+    body: string
+    authorNote?: string
+    /** Image shown above the chapter title */
+    headerImageUrl?: string
+    /** ISO time; a chapter with a future time stays hidden until then */
+    publishAt?: string
+  }[]
   contentWarnings?: string[]
   authorNote?: string
   comicReadingDirection?: 'vertical' | 'page' | 'rtl'

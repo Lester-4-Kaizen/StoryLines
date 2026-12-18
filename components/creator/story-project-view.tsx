@@ -3,16 +3,17 @@
 import Image from 'next/image'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { BookOpen, ExternalLink, ImagePlus, Plus, Trash2 } from 'lucide-react'
+import { AlertTriangle, ArrowRight, BookOpen, ExternalLink, GripVertical, ImagePlus, PenLine, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CreatorFrame } from '@/components/shared/creator-frame'
 import { CoverImageField } from '@/components/shared/cover-image-field'
 import { FieldSelect } from '@/components/shared/field-select'
 import { Panel } from '@/components/shared/panel'
 import { StoryEditorView } from '@/components/creator/story-editor-view'
+import { useSortableList } from '@/components/shared/use-sortable-list'
 import { deleteCreatorCoverByUrl, uploadCreatorCover } from '@/lib/creator-image-upload'
 import { getSupabaseClient } from '@/lib/supabase'
-import { useWorks } from '@/lib/works-store'
+import { isChapterScheduled, useWorks } from '@/lib/works-store'
 import { normalizeWorkLanguage, WORK_GENRES, WORK_LANGUAGES } from '@/lib/work-taxonomy'
 import type { Route, Work } from '@/lib/types'
 
@@ -20,7 +21,7 @@ type ProjectTab = 'details' | 'contents' | 'notes'
 
 export function StoryProjectView({ work, go }: { work: Work; go: (route: Route) => void }) {
   const router = useRouter()
-  const { updateWork, deleteWork } = useWorks()
+  const { updateWork, deleteWork, reorderChapters } = useWorks()
   const [tab, setTab] = useState<ProjectTab>('contents')
   const [editingChapter, setEditingChapter] = useState<number | null>(null)
   const [title, setTitle] = useState(work.title)
@@ -35,7 +36,11 @@ export function StoryProjectView({ work, go }: { work: Work; go: (route: Route) 
   const [loadingNotes, setLoadingNotes] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const chapters = work.chapters ?? []
+  const [reordering, setReordering] = useState(false)
+  const [reorderStatus, setReorderStatus] = useState('')
+  // Shown right away while a reorder saves, so the rows don't jump back in between.
+  const [pendingChapters, setPendingChapters] = useState<NonNullable<Work['chapters']> | null>(null)
+  const chapters = pendingChapters ?? work.chapters ?? []
   const wordCount = chapters.reduce((total, chapter) => (
     total + (chapter.body.trim() ? chapter.body.trim().split(/\s+/).length : 0)
   ), 0)
@@ -76,6 +81,34 @@ export function StoryProjectView({ work, go }: { work: Work; go: (route: Route) 
     void loadNotes()
     return () => { active = false }
   }, [tab, work.id])
+
+  const moveChapter = async (fromIndex: number, toIndex: number) => {
+    if (reordering || fromIndex === toIndex || toIndex < 0 || toIndex >= chapters.length) return
+    const name = chapters[fromIndex]?.title || `Untitled chapter ${fromIndex + 1}`
+    const next = [...chapters]
+    const [moved] = next.splice(fromIndex, 1)
+    next.splice(toIndex, 0, moved)
+    setPendingChapters(next)
+    setReordering(true)
+    setError(null)
+    setReorderStatus('')
+    try {
+      await reorderChapters(work.id, fromIndex, toIndex)
+      setReorderStatus(`${name} is now chapter ${toIndex + 1}.`)
+    } catch (reorderError) {
+      setError(reorderError instanceof Error ? reorderError.message : 'Hindi ma-ayos ang mga kabanata. Subukan ulit.')
+    } finally {
+      setPendingChapters(null)
+      setReordering(false)
+    }
+  }
+
+  const chapterKey = (chapter: NonNullable<Work['chapters']>[number]) => chapter.id ?? `chapter-${chapter.number}-${chapter.title}`
+  const sortable = useSortableList({
+    keys: chapters.map(chapterKey),
+    onMove: (fromIndex, toIndex) => void moveChapter(fromIndex, toIndex),
+    disabled: reordering,
+  })
 
   const saveDetails = async () => {
     if (!title.trim()) {
@@ -176,178 +209,269 @@ export function StoryProjectView({ work, go }: { work: Work; go: (route: Route) 
     { id: 'notes', label: 'Story notes' },
   ]
 
+  const statusPillClass = work.status === 'Draft'
+    ? 'studio-pill-ongoing'
+    : work.status === 'Complete' ? 'studio-pill-complete' : 'studio-pill-type'
+
   return (
     <CreatorFrame eyebrow="Creator studio / story project" title={work.title} go={go}>
-      <div className="mx-auto grid w-full max-w-6xl items-start gap-5 lg:grid-cols-[240px_minmax(0,1fr)]">
-        <aside className="flex flex-col gap-3 lg:sticky lg:top-4">
-          <Panel className="overflow-hidden p-3">
-            <div className="relative aspect-[3/4] overflow-hidden rounded-lg bg-secondary">
-              {work.coverImageUrl ? (
-                <Image
-                  src={work.coverImageUrl}
-                  alt={`Cover for ${work.title}`}
-                  fill
-                  unoptimized
-                  sizes="(max-width: 1024px) 45vw, 220px"
-                  className="object-cover"
-                />
-              ) : (
-                <div className="flex size-full flex-col items-center justify-center gap-2 p-4 text-center text-muted-foreground">
-                  <ImagePlus className="size-8" aria-hidden="true" />
-                  <p className="text-sm font-semibold">No cover yet</p>
-                  <p className="text-xs">Optional — puwedeng idagdag mamaya.</p>
-                </div>
-              )}
-            </div>
-            <Button type="button" variant="outline" onClick={() => setTab('details')} className="mt-3 min-h-11 w-full rounded-lg">
-              Edit story details
-            </Button>
-          </Panel>
-          <Panel className="p-4">
-            <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Project status</p>
-            <p className="mt-2 font-semibold">{work.status === 'Draft' ? 'Draft · private' : work.status}</p>
-            <p className="mt-1 text-sm text-muted-foreground">{chapters.length} {chapters.length === 1 ? 'chapter' : 'chapters'} · {wordCount.toLocaleString()} words</p>
-            <a href={`/works/${work.id}`} target="_blank" rel="noreferrer" className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-accent underline underline-offset-4">
-              View as reader <ExternalLink className="size-4" aria-hidden="true" />
-            </a>
-            <Button type="button" variant="destructive" onClick={() => setDeleteOpen(true)} className="mt-3 min-h-11 w-full rounded-lg">
-              <Trash2 data-icon="inline-start" /> Delete project
-            </Button>
-          </Panel>
-        </aside>
-
-        <Panel className="min-w-0 overflow-hidden p-0">
-          <div className="border-b border-border px-4 pt-2 sm:px-6">
-            <div role="tablist" aria-label="Story project sections" className="flex gap-1 overflow-x-auto">
-              {tabs.map((item) => (
-                <button
-                  key={item.id}
-                  id={`story-project-tab-${item.id}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === item.id}
-                  aria-controls={`story-project-panel-${item.id}`}
-                  tabIndex={tab === item.id ? 0 : -1}
-                  onClick={() => { setTab(item.id); setError(null) }}
-                  onKeyDown={(event) => {
-                    const index = tabs.findIndex((candidate) => candidate.id === tab)
-                    let nextIndex = index
-                    if (event.key === 'ArrowRight') nextIndex = (index + 1) % tabs.length
-                    else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + tabs.length) % tabs.length
-                    else if (event.key === 'Home') nextIndex = 0
-                    else if (event.key === 'End') nextIndex = tabs.length - 1
-                    else return
-                    event.preventDefault()
-                    setTab(tabs[nextIndex].id)
-                    setError(null)
-                    event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[nextIndex]?.focus()
-                  }}
-                  className={`min-h-12 shrink-0 border-b-2 px-3 text-sm font-semibold ${tab === item.id ? 'border-accent text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
-                >
-                  {item.label}
-                </button>
-              ))}
+      <Panel className="flow-card project-head">
+        <div className="project-head-main">
+          <div className="project-cover flow-woven">
+            {work.coverImageUrl ? (
+              <Image
+                src={work.coverImageUrl}
+                alt={`Cover for ${work.title}`}
+                fill
+                unoptimized
+                sizes="168px"
+                className="object-cover"
+              />
+            ) : (
+              <div className="project-cover-empty">
+                <ImagePlus className="size-8" aria-hidden="true" />
+                <strong>No cover yet</strong>
+                <p>Optional — puwedeng idagdag mamaya.</p>
+              </div>
+            )}
+          </div>
+          <div className="project-info">
+            <p className="project-pills">
+              <span className="sr-only">Project status</span>
+              <span className={`studio-pill ${statusPillClass}`}>{work.status === 'Draft' ? 'Draft · private' : work.status}</span>
+              <span className="studio-pill studio-pill-type">Story</span>
+            </p>
+            <dl className="project-counts">
+              <div>
+                <dt className="studio-label">{chapters.length === 1 ? 'chapter' : 'chapters'}</dt>
+                <dd className="font-serif">{chapters.length}</dd>
+              </div>
+              <div>
+                <dt className="studio-label">words</dt>
+                <dd className="font-serif">{wordCount.toLocaleString()}</dd>
+              </div>
+            </dl>
+            <div className="project-actions">
+              <Button type="button" onClick={() => setEditingChapter(chapters.length + 1)} className="studio-btn studio-btn-primary flow-btn">
+                <Plus data-icon="inline-start" /> New chapter
+              </Button>
+              <Button type="button" variant="outline" onClick={() => setTab('details')} className="studio-btn studio-btn-outline flow-btn">
+                Edit story details
+              </Button>
+              <a href={`/works/${work.id}`} target="_blank" rel="noreferrer" className="project-link">
+                View as reader <ExternalLink className="size-4" aria-hidden="true" />
+              </a>
+              <Button type="button" variant="destructive" onClick={() => setDeleteOpen(true)} className="studio-btn flow-btn-danger flow-btn-quiet flow-btn">
+                <Trash2 data-icon="inline-start" /> Delete project
+              </Button>
             </div>
           </div>
+        </div>
+        <div role="tablist" aria-label="Story project sections" className="project-tabs">
+          {tabs.map((item) => (
+            <button
+              key={item.id}
+              id={`story-project-tab-${item.id}`}
+              type="button"
+              role="tab"
+              aria-selected={tab === item.id}
+              aria-controls={`story-project-panel-${item.id}`}
+              tabIndex={tab === item.id ? 0 : -1}
+              onClick={() => { setTab(item.id); setError(null) }}
+              onKeyDown={(event) => {
+                const index = tabs.findIndex((candidate) => candidate.id === tab)
+                let nextIndex = index
+                if (event.key === 'ArrowRight') nextIndex = (index + 1) % tabs.length
+                else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + tabs.length) % tabs.length
+                else if (event.key === 'Home') nextIndex = 0
+                else if (event.key === 'End') nextIndex = tabs.length - 1
+                else return
+                event.preventDefault()
+                setTab(tabs[nextIndex].id)
+                setError(null)
+                event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[nextIndex]?.focus()
+              }}
+              className="project-tab"
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      </Panel>
 
-          {error && <p role="alert" className="mx-4 mt-4 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive sm:mx-6">{error}</p>}
+      {error && <p role="alert" className="flow-alert">{error}</p>}
 
-          {tab === 'details' && (
-            <section id="story-project-panel-details" role="tabpanel" aria-labelledby="story-project-tab-details" className="flex flex-col gap-5 p-4 sm:p-6">
-              <div>
-                <h2 className="font-serif text-2xl font-bold">Story details</h2>
-                <p className="mt-1 text-sm text-muted-foreground">These details help readers understand your project. Cover art is optional.</p>
-              </div>
-              <label className="text-sm font-semibold">
-                Project title <span className="text-destructive">*</span>
-                <input value={title} maxLength={160} onChange={(event) => setTitle(event.target.value)} aria-invalid={!title.trim()} className="mt-1 min-h-11 w-full rounded-lg border border-input bg-background px-3 font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring" />
-              </label>
-              <label className="text-sm font-semibold">
-                Description <span className="text-xs font-normal text-muted-foreground">(optional)</span>
-                <textarea value={synopsis} maxLength={500} onChange={(event) => setSynopsis(event.target.value)} className="mt-1 min-h-28 w-full rounded-lg border border-input bg-background p-3 font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring" />
-              </label>
+      {tab === 'details' && (
+        <section id="story-project-panel-details" role="tabpanel" aria-labelledby="story-project-tab-details" className="project-panel project-details">
+          <div aria-hidden="true" className="project-details-strip" />
+          <div className="project-details-head">
+            <h2 className="studio-card-title font-serif">Story details</h2>
+            <p className="studio-card-text">These details help readers understand your project. Cover art is optional.</p>
+          </div>
+          <div className="project-details-body">
+            <div className="project-details-cover">
               <CoverImageField imageUrl={coverImageUrl} pendingFile={coverFile} onFileChange={setCoverFile} onRemove={() => setCoverImageUrl('')} />
-              <div className="grid gap-4 sm:grid-cols-2">
+            </div>
+            <div className="project-details-fields">
+              <div>
+                <label htmlFor="story-project-title" className="flow-label">
+                  Project title <span className="flow-required">*</span>
+                </label>
+                <input
+                  id="story-project-title"
+                  value={title}
+                  maxLength={160}
+                  onChange={(event) => setTitle(event.target.value)}
+                  aria-invalid={!title.trim()}
+                  aria-describedby={!title.trim() ? 'story-project-title-error' : undefined}
+                  className="flow-input project-details-title"
+                />
+                {!title.trim() && (
+                  <p id="story-project-title-error" className="flow-error">
+                    <AlertTriangle aria-hidden="true" />
+                    Ilagay ang pamagat ng project bago i-save.
+                  </p>
+                )}
+              </div>
+              <div>
+                <div className="flow-label-row">
+                  <label htmlFor="story-project-description" className="flow-label">
+                    Description <span className="flow-optional">(optional)</span>
+                  </label>
+                  <span id="story-project-description-count" className="flow-count">{synopsis.length}/500</span>
+                </div>
+                <textarea
+                  id="story-project-description"
+                  value={synopsis}
+                  maxLength={500}
+                  onChange={(event) => setSynopsis(event.target.value)}
+                  aria-describedby="story-project-description-count"
+                  className="flow-input"
+                />
+              </div>
+              <div className="project-details-selects">
                 <FieldSelect label="Genre" value={genre} onChange={setGenre} options={['Select genre', ...WORK_GENRES]} />
                 <FieldSelect label="Language" value={language} onChange={setLanguage} options={[...WORK_LANGUAGES]} />
                 <FieldSelect label="Rating" value={rating} onChange={setRating} options={['All ages', 'Teen', 'Mature']} />
               </div>
-              <div className="flex justify-end border-t border-border pt-4">
-                <Button type="button" disabled={saving || !title.trim()} onClick={() => void saveDetails()} className="min-h-11 rounded-full bg-accent text-accent-foreground">
-                  {saving ? 'Saving…' : 'Save details'}
-                </Button>
-              </div>
-            </section>
-          )}
+            </div>
+          </div>
+          <div className="project-details-bar">
+            <Button type="button" disabled={saving || !title.trim()} onClick={() => void saveDetails()} className="studio-btn studio-btn-primary flow-btn">
+              {saving ? 'Saving…' : 'Save details'} <ArrowRight data-icon="inline-end" />
+            </Button>
+          </div>
+        </section>
+      )}
 
-          {tab === 'contents' && (
-            <section id="story-project-panel-contents" role="tabpanel" aria-labelledby="story-project-tab-contents" className="p-4 sm:p-6">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h2 className="font-serif text-2xl font-bold">Table of contents</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">Ayusin at ipagpatuloy ang mga kabanata ng project mo.</p>
-                </div>
-                <Button type="button" onClick={() => setEditingChapter(chapters.length + 1)} className="min-h-11 rounded-full bg-accent text-accent-foreground">
-                  <Plus data-icon="inline-start" /> New chapter
-                </Button>
-              </div>
+      {tab === 'contents' && (
+        <section id="story-project-panel-contents" role="tabpanel" aria-labelledby="story-project-tab-contents" className="project-panel">
+          <div className="project-toc-head">
+            <div>
+              <h2 className="studio-card-title font-serif">Table of contents</h2>
+              <p className="studio-card-text">Ayusin at ipagpatuloy ang mga kabanata ng project mo.</p>
+            </div>
+            {chapters.length > 1 && <p className="project-toc-hint" id="project-toc-hint">Drag to reorder</p>}
+          </div>
+          <p className="sr-only" aria-live="polite">{reorderStatus}</p>
 
-              {chapters.length ? (
-                <ol className="mt-5 divide-y divide-border rounded-xl border border-border">
-                  {chapters.map((chapter, index) => {
-                    const chapterWords = chapter.body.trim() ? chapter.body.trim().split(/\s+/).length : 0
-                    return (
-                      <li key={`${chapter.number}-${index}`} className="flex flex-wrap items-center justify-between gap-3 p-4">
-                        <button type="button" onClick={() => setEditingChapter(index + 1)} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left">
-                          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary text-sm font-bold">{index + 1}</span>
-                          <span className="min-w-0">
-                            <span className="block truncate font-semibold">{chapter.title || `Untitled chapter ${index + 1}`}</span>
-                            <span className="mt-1 block text-xs text-muted-foreground">{work.status === 'Draft' ? 'Draft' : 'Published'} · {chapterWords.toLocaleString()} words</span>
-                          </span>
-                        </button>
-                        <Button type="button" variant="outline" onClick={() => setEditingChapter(index + 1)} className="min-h-11 rounded-lg">Edit chapter</Button>
-                      </li>
-                    )
-                  })}
-                </ol>
-              ) : (
-                <div className="mt-5 flex flex-col items-start gap-3 rounded-xl border border-dashed border-border bg-muted/20 p-5">
-                  <BookOpen className="size-6 text-accent" aria-hidden="true" />
-                  <div>
-                    <h3 className="font-semibold">Wala pang kabanata</h3>
-                    <p className="mt-1 text-sm text-muted-foreground">Gumawa ng unang kabanata. Maaari itong i-save bilang draft at dagdagan mamaya.</p>
-                  </div>
-                </div>
-              )}
-            </section>
-          )}
-
-          {tab === 'notes' && (
-            <section id="story-project-panel-notes" role="tabpanel" aria-labelledby="story-project-tab-notes" className="flex flex-col gap-4 p-4 sm:p-6">
+          {chapters.length ? (
+            <ol className="mt-5 flex flex-col gap-2.5">
+              {chapters.map((chapter, index) => {
+                const chapterWords = chapter.body.trim() ? chapter.body.trim().split(/\s+/).length : 0
+                return (
+                  <li
+                    key={chapterKey(chapter)}
+                    ref={sortable.itemRef(chapterKey(chapter))}
+                    style={sortable.itemStyle(index)}
+                    className={`project-chapter ${sortable.draggingIndex === index ? 'project-chapter-dragging' : ''}`}
+                  >
+                    {chapters.length > 1 && (
+                      <button
+                        type="button"
+                        disabled={reordering}
+                        {...sortable.handleProps(index)}
+                        aria-label={`Move ${chapter.title || `Untitled chapter ${index + 1}`}. Chapter ${index + 1} of ${chapters.length}. Use the up and down arrow keys.`}
+                        aria-describedby="project-toc-hint"
+                        className="project-chapter-grip"
+                      >
+                        <GripVertical aria-hidden="true" />
+                      </button>
+                    )}
+                    <button type="button" onClick={() => setEditingChapter(index + 1)} className="project-chapter-open">
+                      <span className="project-chapter-number font-serif">{index + 1}</span>
+                      <span className="min-w-0">
+                        <span className="project-chapter-title">{chapter.title || `Untitled chapter ${index + 1}`}</span>
+                        <span className="project-chapter-meta">{chapterWords.toLocaleString()} words</span>
+                      </span>
+                    </button>
+                    <span className={`studio-pill ${isChapterScheduled(chapter) ? 'studio-pill-scheduled' : work.status === 'Draft' ? 'studio-pill-ongoing' : 'studio-pill-published'}`}>
+                      {isChapterScheduled(chapter) ? 'Scheduled' : work.status === 'Draft' ? 'Draft' : 'Published'}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setEditingChapter(index + 1)}
+                      aria-label={`Write ${chapter.title || `Untitled chapter ${index + 1}`}`}
+                      className="studio-btn flow-btn-soft flow-btn flow-btn-small"
+                    >
+                      <PenLine data-icon="inline-start" /> Write
+                    </Button>
+                  </li>
+                )
+              })}
+            </ol>
+          ) : (
+            <div className="project-empty">
+              <span className="project-empty-icon">
+                <BookOpen aria-hidden="true" />
+              </span>
               <div>
-                <h2 className="font-serif text-2xl font-bold">Story notes</h2>
-                <p className="mt-1 text-sm text-muted-foreground">Private notes para sa sarili mong reference. Readers cannot access these notes.</p>
+                <h3 className="font-serif">Wala pang kabanata</h3>
+                <p>Gumawa ng unang kabanata. Maaari itong i-save bilang draft at dagdagan mamaya.</p>
               </div>
-              <label className="text-sm font-semibold" htmlFor="story-project-notes">Project notes</label>
-              <textarea id="story-project-notes" value={storyNotes} maxLength={10000} disabled={loadingNotes} onChange={(event) => setStoryNotes(event.target.value)} placeholder={loadingNotes ? 'Loading notes…' : 'Mga ideya, character details, o reminders…'} className="min-h-48 w-full rounded-lg border border-input bg-background p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60" />
-              <div className="flex justify-end border-t border-border pt-4">
-                <Button type="button" disabled={saving || loadingNotes} onClick={() => void saveNotes()} className="min-h-11 rounded-full bg-accent text-accent-foreground">
-                  {saving ? 'Saving…' : 'Save notes'}
-                </Button>
-              </div>
-            </section>
+              <Button type="button" variant="outline" onClick={() => setEditingChapter(chapters.length + 1)} className="studio-btn studio-btn-dashed flow-btn">
+                <Plus data-icon="inline-start" /> New chapter
+              </Button>
+            </div>
           )}
-        </Panel>
-      </div>
+        </section>
+      )}
+
+      {tab === 'notes' && (
+        <section id="story-project-panel-notes" role="tabpanel" aria-labelledby="story-project-tab-notes" className="project-panel flex flex-col gap-5">
+          <div>
+            <h2 className="studio-card-title font-serif">Story notes</h2>
+            <p className="studio-card-text">Private notes para sa sarili mong reference. Readers cannot access these notes.</p>
+          </div>
+          <div>
+            <label htmlFor="story-project-notes" className="flow-label">Project notes</label>
+            <textarea
+              id="story-project-notes"
+              value={storyNotes}
+              maxLength={10000}
+              disabled={loadingNotes}
+              onChange={(event) => setStoryNotes(event.target.value)}
+              placeholder={loadingNotes ? 'Loading notes…' : 'Mga ideya, character details, o reminders…'}
+              className="flow-input min-h-48"
+            />
+          </div>
+          <div className="flow-row flow-row-end">
+            <Button type="button" disabled={saving || loadingNotes} onClick={() => void saveNotes()} className="studio-btn studio-btn-primary flow-btn">
+              {saving ? 'Saving…' : 'Save notes'} <ArrowRight data-icon="inline-end" />
+            </Button>
+          </div>
+        </section>
+      )}
       {deleteOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) setDeleteOpen(false) }}>
-          <section role="alertdialog" aria-modal="true" aria-labelledby="delete-story-project-title" className="w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--sl-modal-scrim)] p-4" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) setDeleteOpen(false) }}>
+          <section role="alertdialog" aria-modal="true" aria-labelledby="delete-story-project-title" className="flow-dialog w-full max-w-md">
             <h2 id="delete-story-project-title" className="font-serif text-xl font-bold">Delete this project?</h2>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">Permanent na mabubura ang “{work.title}” at lahat ng kabanata at private notes nito. Hindi ito maibabalik.</p>
-            {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
+            {error && <p role="alert" className="flow-alert mt-3">{error}</p>}
             <div className="mt-5 flex justify-end gap-2">
-              <Button type="button" variant="outline" disabled={saving} onClick={() => setDeleteOpen(false)} className="min-h-11">Cancel</Button>
-              <Button type="button" variant="destructive" disabled={saving} onClick={() => void removeProject()} className="min-h-11">
+              <Button type="button" variant="outline" disabled={saving} onClick={() => setDeleteOpen(false)} className="studio-btn studio-btn-outline flow-btn">Cancel</Button>
+              <Button type="button" variant="destructive" disabled={saving} onClick={() => void removeProject()} className="studio-btn flow-btn-danger-solid flow-btn">
                 {saving ? 'Deleting…' : 'Delete project'}
               </Button>
             </div>
