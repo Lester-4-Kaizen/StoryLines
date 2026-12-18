@@ -1,7 +1,10 @@
 'use client'
 
 import { useEffect, useState, type FormEvent } from 'react'
+import { ChevronDown, ShieldCheck } from 'lucide-react'
+import { InabelDiamond } from '@/components/shared/inabel-pattern'
 import { Panel } from '@/components/shared/panel'
+import { SunOrMoon } from '@/components/shared/sun-or-moon'
 import { getSupabaseClient } from '@/lib/supabase'
 
 type WarningAppeal = {
@@ -103,7 +106,7 @@ export function WarningAppealsPanel() {
 
   if (loading) {
     return (
-      <Panel className="p-4 text-left sm:p-5">
+      <Panel className="settings-card text-left">
         <p className="text-sm text-muted-foreground" role="status">Loading warnings and appeals…</p>
       </Panel>
     )
@@ -111,23 +114,25 @@ export function WarningAppealsPanel() {
   if (!warnings.length && !error) return null
 
   return (
-    <Panel className="h-full p-4 text-left sm:p-5 lg:p-6">
-      <span className="eyebrow">Moderation</span>
-      <h3 className="mt-2 font-serif text-xl font-bold">Warnings and appeals</h3>
-      <p className="mt-2 text-sm leading-6 text-muted-foreground">
+    <Panel className="settings-card text-left">
+      <InabelDiamond className="corner-diamond" />
+      <span className="sun-eyebrow settings-eyebrow"><SunOrMoon />Moderation</span>
+      <h3 className="settings-card-title">Warnings and appeals</h3>
+      <p className="settings-text">
         Review warnings or appeal a decision. Open a warning to see its details.
       </p>
-      {notice && <p role="status" className="mt-4 rounded-lg border border-green-700/20 bg-green-700/10 p-3 text-sm font-semibold text-green-800">{notice}</p>}
+      {notice && <p role="status" className="warning-notice">{notice}</p>}
       {error && <p role="alert" className="mt-4 text-sm text-destructive">{error}</p>}
       {warnings.length > 0 && (
-        <ul className="mt-4 divide-y divide-border rounded-xl border border-border">
+        <ul className="warning-list">
           {warnings.map((warning) => (
             <li key={warning.warning_audit_id}>
-              <details className="group">
-                <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 marker:hidden hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
-                  <span className="min-w-0">
-                    <span className="block text-sm font-semibold">Warning · {formatDate(warning.warning_created_at)}</span>
-                    <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+              <details>
+                <summary className="warning-row">
+                  <span className="warning-icon"><ShieldCheck aria-hidden="true" /></span>
+                  <span className="warning-summary">
+                    <span className="warning-date">Warning · {formatDate(warning.warning_created_at)}</span>
+                    <span className={warning.is_rescinded ? 'warning-status warning-status-rescinded' : 'warning-status'}>
                       {warning.is_rescinded
                         ? 'Rescinded'
                         : warning.appeal_status === 'pending'
@@ -137,12 +142,12 @@ export function WarningAppealsPanel() {
                             : 'Appeal available'}
                     </span>
                   </span>
-                  <span aria-hidden="true" className="shrink-0 text-lg text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none">⌄</span>
+                  <ChevronDown className="warning-chevron" aria-hidden="true" />
                 </summary>
-                <div className="border-t border-border px-4 py-4">
+                <div className="warning-details">
                   <p className="whitespace-pre-wrap text-sm leading-6">{warning.warning_note || 'No additional reason was provided.'}</p>
                   {warning.is_rescinded ? (
-                    <p className="mt-3 text-sm font-semibold text-green-700">This warning was rescinded.</p>
+                    <p className="warning-rescinded-text">This warning was rescinded.</p>
                   ) : warning.appeal_status ? (
                     <div className="mt-4 rounded-lg bg-secondary/50 p-3">
                       <p className="text-sm font-semibold">
@@ -170,7 +175,7 @@ export function WarningAppealsPanel() {
                         <button
                           type="submit"
                           disabled={busyId !== null || (drafts[warning.warning_audit_id]?.trim().length ?? 0) < 20}
-                          className="min-h-10 rounded-full bg-primary px-4 text-sm font-bold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-60"
+                          className="pill-btn pill-btn-primary"
                         >
                           {busyId === warning.warning_audit_id ? 'Submitting…' : 'Submit appeal'}
                         </button>
@@ -188,7 +193,7 @@ export function WarningAppealsPanel() {
         if (!warning) return null
         return (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--sl-modal-scrim)] p-4"
             onClick={(event) => {
               if (!busyId && event.target === event.currentTarget) setConfirmWarningId(null)
             }}
@@ -199,7 +204,7 @@ export function WarningAppealsPanel() {
               aria-labelledby="appeal-confirmation-title"
               className="max-h-[min(85dvh,40rem)] w-full max-w-lg overflow-y-auto rounded-2xl border border-border bg-card p-5 shadow-2xl sm:p-6"
             >
-              <span className="eyebrow">Before you submit</span>
+              <span className="sun-eyebrow settings-eyebrow"><SunOrMoon />Before you submit</span>
               <h3 id="appeal-confirmation-title" className="mt-2 font-serif text-2xl font-bold">Confirm your appeal</h3>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">
                 Your appeal will be sent to the moderation team for this warning. You can’t edit it after it has been submitted.
@@ -218,7 +223,7 @@ export function WarningAppealsPanel() {
                   type="button"
                   disabled={busyId !== null}
                   onClick={() => setConfirmWarningId(null)}
-                  className="min-h-11 rounded-full border border-border px-5 text-sm font-semibold hover:bg-muted disabled:opacity-60"
+                  className="pill-btn"
                 >
                   Go back and edit
                 </button>
@@ -226,7 +231,7 @@ export function WarningAppealsPanel() {
                   type="button"
                   disabled={busyId !== null}
                   onClick={() => void submitAppeal(confirmWarningId)}
-                  className="min-h-11 rounded-full bg-primary px-5 text-sm font-bold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-60"
+                  className="pill-btn pill-btn-primary"
                 >
                   {busyId === confirmWarningId ? 'Submitting…' : 'Confirm and submit'}
                 </button>

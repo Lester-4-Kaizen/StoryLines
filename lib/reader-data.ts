@@ -9,6 +9,8 @@ export type ReaderChapter = {
   number: number
   title: string
   body: string
+  /** Shown above the chapter title; needs migration 20261027002500 */
+  headerImageUrl?: string | null
 }
 
 export type ReaderPageData = {
@@ -24,6 +26,7 @@ export type ReaderPageData = {
     authorId: string
     authorName: string
     authorUsername: string
+    authorAvatarUrl: string | null
   } | null
   chapters: Omit<ReaderChapter, 'body'>[]
   chapterProgress: Record<string, 'in_progress' | 'completed'>
@@ -114,7 +117,7 @@ export async function getReaderPageData(workId: string, requestedChapter: number
         : Promise.resolve({ data: [], error: null }),
       supabase
         .from('profiles')
-        .select('display_name, username')
+        .select('display_name, username, avatar_path')
         .eq('id', workResult.data.author_id)
         .maybeSingle(),
     ])
@@ -206,15 +209,18 @@ export async function getReaderPageData(workId: string, requestedChapter: number
     }
     let currentChapter: ReaderChapter | null = null
     if (selected) {
-      const { data: bodyRow, error: bodyError } = await supabase
+      const loadBody = (columns: string) => supabase
         .from('creator_work_chapters')
-        .select('body')
+        .select(columns)
         .eq('id', selected.id)
         .eq('is_published', true)
-        .maybeSingle()
+        .maybeSingle<{ body: string; header_image_url?: string | null }>()
+      let { data: bodyRow, error: bodyError } = await loadBody('body, header_image_url')
+      // Before migration 20261027002500 the header image column does not exist yet.
+      if (bodyError?.code === '42703') ({ data: bodyRow, error: bodyError } = await loadBody('body'))
       if (bodyError) throw bodyError
       if (!bodyRow) throw new Error('Hindi ma-load ang kabanatang ito.')
-      currentChapter = { ...selected, body: bodyRow.body }
+      currentChapter = { ...selected, body: bodyRow.body, headerImageUrl: bodyRow.header_image_url ?? null }
     }
 
     return {
@@ -229,6 +235,9 @@ export async function getReaderPageData(workId: string, requestedChapter: number
         coverImageUrl: workResult.data.cover_image_url,
         authorId: workResult.data.author_id,
         authorName: author?.display_name ?? 'StoryLines creator',
+        authorAvatarUrl: author?.avatar_path
+          ? supabase.storage.from('avatars').getPublicUrl(author.avatar_path).data.publicUrl
+          : null,
         authorUsername: author?.username ?? '',
       },
       chapters,

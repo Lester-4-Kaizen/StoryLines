@@ -8,8 +8,10 @@ import {
   BookOpen,
   Ban,
   Brush,
+  CalendarDays,
   Camera,
-  ExternalLink,
+  Heart,
+  Link2,
   MessageCircle,
   MoreHorizontal,
   Pencil,
@@ -20,12 +22,14 @@ import {
   X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { InabelDiamond } from '@/components/shared/inabel-pattern'
 import { Panel } from '@/components/shared/panel'
 import { ProfileAvatar } from '@/components/shared/profile-avatar'
 import { ProfilePostCard } from '@/components/profile/profile-post-card'
 import { ProfileConnectionsDialog } from '@/components/profile/profile-connections-dialog'
 import { ContentReportMenuItem } from '@/components/shared/content-report-menu-item'
 import { ShareLinkDialog } from '@/components/shared/share-link-dialog'
+import { SunOrMoon } from '@/components/shared/sun-or-moon'
 import { isSupabaseStorageImage } from '@/lib/is-supabase-storage-image'
 import { getSupabaseClient } from '@/lib/supabase'
 import { normalizeWritingLanguages } from '@/lib/work-taxonomy'
@@ -242,13 +246,13 @@ export function ProfileView({ initialData }: { initialData: ProfilePageData }) {
 
   if (initialData.error || !data.profile) {
     return (
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
-        <div role="alert" className="rounded-2xl border border-border bg-card p-6">
+      <div className="sl-page profile-page">
+        <div role="alert" className="profile-card p-6">
           <h1 className="font-serif text-2xl font-bold">Hindi maipakita ang profile</h1>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
             {initialData.error ?? 'Hindi makita ang profile na ito.'}
           </p>
-          <Button type="button" variant="outline" className="mt-4 min-h-11" onClick={() => router.refresh()}>
+          <Button type="button" variant="outline" className="pill-btn mt-4" onClick={() => router.refresh()}>
             Subukan ulit
           </Button>
         </div>
@@ -994,15 +998,15 @@ export function ProfileView({ initialData }: { initialData: ProfilePageData }) {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 sm:gap-4">
-      <section className="overflow-hidden rounded-2xl border border-border bg-card">
-        <div className="relative h-28 overflow-hidden bg-[linear-gradient(115deg,color-mix(in_oklch,var(--primary)_96%,var(--accent)),color-mix(in_oklch,var(--accent)_72%,var(--primary)))] sm:h-36" aria-hidden="true">
+    <div className="sl-page profile-page">
+      <section className="profile-card profile-hero">
+        <div className="profile-cover profile-cover-fill" aria-hidden="true">
           {profile.bannerUrl && (
             <Image
               src={profile.bannerUrl}
               alt=""
               fill
-              sizes="(max-width: 1024px) 100vw, 1024px"
+              sizes="(max-width: 1280px) 100vw, 1280px"
               className="object-cover"
               style={{
                 objectPosition: `50% ${profile.bannerPosition}%`,
@@ -1010,9 +1014,10 @@ export function ProfileView({ initialData }: { initialData: ProfilePageData }) {
               }}
             />
           )}
+          <div className="banig-strip" />
         </div>
-        <div className="flex flex-col gap-4 px-4 pb-4 sm:flex-row sm:items-end sm:px-6">
-          <div className="-mt-8 flex shrink-0 items-center self-start sm:-mt-10">
+        <div className="profile-identity">
+          <div className="shrink-0">
             {profile.avatarUrl ? (
               <button
                 ref={avatarTriggerRef}
@@ -1021,34 +1026,34 @@ export function ProfileView({ initialData }: { initialData: ProfilePageData }) {
                 aria-haspopup="dialog"
                 aria-expanded={avatarZoomOpen}
                 onClick={() => setAvatarZoomOpen(true)}
-                className="relative flex size-16 items-center justify-center overflow-hidden rounded-full border-4 border-card bg-secondary text-accent outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 sm:size-20 motion-reduce:transition-none"
+                className="profile-photo"
               >
-                <Image src={profile.avatarUrl} alt="" fill sizes="80px" className="object-cover" />
+                <Image src={profile.avatarUrl} alt="" fill sizes="124px" className="object-cover" />
               </button>
             ) : (
-              <span className="relative flex size-16 items-center justify-center overflow-hidden rounded-full border-4 border-card bg-secondary text-accent sm:size-20">
-                <UserRound className="size-8 sm:size-9" aria-hidden="true" />
+              <span className="profile-photo">
+                <UserRound aria-hidden="true" />
               </span>
             )}
           </div>
-          <div className="min-w-0 flex-1">
-            <h1 className="break-words font-serif text-2xl font-bold leading-tight sm:text-3xl">{profile.displayName}</h1>
-            <p className="mt-1 break-words text-xs leading-5 text-muted-foreground">@{profile.username}{profile.bio ? ` · ${profile.bio}` : ''}</p>
-            <div className="mt-3 flex flex-wrap gap-2">
+          <div className="profile-about-you">
+            <h1>{profile.displayName}</h1>
+            <p className="profile-handle">@{profile.username}{profile.bio ? ` · ${profile.bio}` : ''}</p>
+            <div className="profile-roles">
               {profile.roles.map((role) => (
-                <span key={role} className="rounded-full border border-border px-2.5 py-1 text-[11px] font-semibold">
+                <span key={role} className={`profile-role profile-role-${role}`}>
                   {roleLabel(role)}
                 </span>
               ))}
             </div>
           </div>
-          <div className="flex flex-wrap gap-2 sm:justify-end">
+          <div className="profile-actions">
             {ownProfile ? (
               <Button
                 ref={editProfileButtonRef}
                 type="button"
                 variant="outline"
-                className="min-h-11 rounded-full"
+                className="pill-btn"
                 aria-haspopup="dialog"
                 aria-expanded={editing}
                 onClick={beginProfileEdit}
@@ -1059,23 +1064,23 @@ export function ProfileView({ initialData }: { initialData: ProfilePageData }) {
               <>
                 <Link
                   href={`/messages?user=${encodeURIComponent(profile.id)}`}
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-border bg-background px-4 text-sm font-semibold transition-colors hover:bg-muted"
+                  className="pill-btn"
                 >
                   <MessageCircle className="size-4" aria-hidden="true" /> Message
                 </Link>
                 {creatorProfile && (
-                  <Button type="button" disabled={followPending} className="min-h-11 rounded-full bg-accent text-accent-foreground motion-reduce:transition-none" onClick={() => void followProfile()}>
+                  <Button type="button" variant="outline" disabled={followPending} aria-pressed={data.isFollowing} className="pill-btn follow-btn" onClick={() => void followProfile()}>
                     <UsersRound className="size-4" /> {followPending ? 'Saving…' : data.isFollowing ? 'Following' : 'Follow'}
                   </Button>
                 )}
               </>
             )}
-            <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={() => setShareOpen(true)}>
+            <Button type="button" variant="outline" className="pill-btn" onClick={() => setShareOpen(true)}>
               <Share2 className="size-4" /> Share profile
             </Button>
             {!ownProfile && (
               <details className="group relative">
-                <summary className="inline-flex size-11 cursor-pointer list-none items-center justify-center rounded-full border border-border bg-background hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring" aria-label="Profile actions">
+                <summary className="round-btn profile-more" aria-label="Profile actions">
                   <MoreHorizontal className="size-5" />
                 </summary>
                 <div role="menu" aria-label="Profile actions" className="absolute right-0 z-20 mt-1 min-w-48 rounded-xl border border-border bg-card p-1 shadow-lg">
@@ -1106,11 +1111,11 @@ export function ProfileView({ initialData }: { initialData: ProfilePageData }) {
             )}
           </div>
         </div>
-        <div className="grid grid-cols-4 border-t border-border px-1 py-1 sm:px-3">
+        <div className="profile-stats">
           <button
             type="button"
             onClick={() => setConnectionsDirection('followers')}
-            className="min-h-11 rounded-lg px-1 text-center text-[11px] hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring sm:text-xs"
+            className="profile-stat"
             aria-label={`Show ${data.counts.followers} followers`}
           >
             <strong>{data.counts.followers}</strong> Followers
@@ -1118,15 +1123,15 @@ export function ProfileView({ initialData }: { initialData: ProfilePageData }) {
           <button
             type="button"
             onClick={() => setConnectionsDirection('following')}
-            className="min-h-11 rounded-lg px-1 text-center text-[11px] hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring sm:text-xs"
+            className="profile-stat"
             aria-label={`Show ${data.counts.following} following`}
           >
             <strong>{data.counts.following}</strong> Following
           </button>
-          <span className="flex min-h-11 items-center justify-center px-1 text-center text-[11px] sm:text-xs"><strong>{data.counts.works}&nbsp;Works</strong></span>
-          <span className="flex min-h-11 items-center justify-center px-1 text-center text-[11px] sm:text-xs"><strong>{data.counts.posts}&nbsp;Posts</strong></span>
+          <span className="profile-stat"><strong>{data.counts.works}</strong> Works</span>
+          <span className="profile-stat"><strong>{data.counts.posts}</strong> Posts</span>
         </div>
-        <div className="flex min-h-12 gap-1 overflow-x-auto border-t border-border px-3" role="tablist" aria-label="Profile content" onKeyDown={selectTabWithKeyboard}>
+        <div className="profile-tabs" role="tablist" aria-label="Profile content" onKeyDown={selectTabWithKeyboard}>
           {profileTabs.map((tab) => (
             <button
               key={tab}
@@ -1136,7 +1141,7 @@ export function ProfileView({ initialData }: { initialData: ProfilePageData }) {
               aria-controls="profile-tab-panel"
               aria-selected={activeTab === tab}
               tabIndex={activeTab === tab ? 0 : -1}
-              className={`min-h-12 shrink-0 border-b-2 px-3 text-xs font-bold focus-visible:outline-2 focus-visible:outline-ring sm:px-4 ${activeTab === tab ? 'border-accent text-accent' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
+              className="profile-tab"
               onClick={() => setActiveTab(tab)}
             >
               {tab}
@@ -1147,7 +1152,7 @@ export function ProfileView({ initialData }: { initialData: ProfilePageData }) {
 
       {editing && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3 sm:p-6"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--sl-modal-scrim)] p-3 sm:p-6"
           onClick={(event) => {
             if (event.target === event.currentTarget && !savingProfile && !avatarUploading) cancelProfileEdit()
           }}
@@ -1220,7 +1225,7 @@ export function ProfileView({ initialData }: { initialData: ProfilePageData }) {
                     className="hidden"
                     onChange={stageBanner}
                   />
-                  <div className="relative h-24 overflow-hidden rounded-xl bg-[linear-gradient(115deg,color-mix(in_oklch,var(--primary)_96%,var(--accent)),color-mix(in_oklch,var(--accent)_72%,var(--primary)))]">
+                  <div className="profile-cover-fill relative h-24 overflow-hidden rounded-xl">
                     {bannerImagePreview && (
                       <Image
                         src={bannerImagePreview}
@@ -1438,19 +1443,21 @@ export function ProfileView({ initialData }: { initialData: ProfilePageData }) {
         />
       )}
 
-      <div className="grid min-w-0 items-start gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
+      <div className="profile-columns">
         <section
           id="profile-tab-panel"
           role="tabpanel"
           aria-labelledby={`profile-tab-${activeTab.toLowerCase()}`}
-          className="flex min-w-0 flex-col gap-3 sm:gap-4"
+          className="profile-main"
         >
           {['Posts', 'Liked', 'Saved'].includes(activeTab) && (
             <>
-              {activeTab === 'Posts' && <form onSubmit={(event) => void submitPost(event)} className="rounded-2xl border border-border bg-card p-3 shadow-[0_2px_0_rgba(68,45,31,0.05)]">
-                <div className="flex items-center gap-3">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary text-accent" aria-hidden="true">
-                    <UserRound className="size-5" />
+              {activeTab === 'Posts' && <form onSubmit={(event) => void submitPost(event)} className="profile-card profile-composer">
+                <div className="profile-composer-row">
+                  <span className="profile-composer-icon profile-face" aria-hidden="true">
+                    {ownProfile
+                      ? <ProfileAvatar src={profile.avatarUrl} name={profile.displayName} className="profile-face" imageSizes="44px" />
+                      : <UserRound className="size-5" />}
                   </span>
                   <label htmlFor="profile-post-input" className="sr-only">Anong ginagawa mo ngayon?</label>
                   <input
@@ -1460,27 +1467,26 @@ export function ProfileView({ initialData }: { initialData: ProfilePageData }) {
                     onChange={(event) => setPostDraft(event.target.value)}
                     placeholder={canPost ? 'Anong ginagawa mo ngayon?' : 'Mag-log in para makapag-post'}
                     disabled={!canPost}
-                    className="min-h-11 min-w-0 flex-1 rounded-full border border-border bg-secondary/60 px-4 text-xs outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-80"
                   />
                   {canPost ? (
-                    <Button type="submit" disabled={posting || !postDraft.trim()} className="min-h-11 rounded-full bg-accent px-4 text-xs font-bold text-accent-foreground">
+                    <Button type="submit" disabled={posting || !postDraft.trim()} className="pill-btn pill-btn-primary">
                       {posting ? 'Posting…' : 'Post'}
                     </Button>
                   ) : (
-                    <Link href={data.currentUserId ? '/settings' : loginHref} className="inline-flex min-h-11 items-center rounded-full bg-accent px-4 text-xs font-bold text-accent-foreground">
+                    <Link href={data.currentUserId ? '/settings' : loginHref} className="pill-btn pill-btn-primary">
                       {data.currentUserId ? 'Join as creator' : 'Log in'}
                     </Link>
                   )}
                 </div>
                 {postError && <p role="alert" className="mt-2 text-xs text-destructive">{postError}</p>}
               </form>}
-              {activeTab === 'Posts' && <div className="flex flex-wrap gap-2" aria-label="Filter community posts">
+              {activeTab === 'Posts' && <div className="filter-chips" aria-label="Filter community posts">
                 {FILTERS.map((filter) => (
                   <button
                     key={filter}
                     type="button"
                     aria-pressed={postFilter === filter}
-                    className={`min-h-10 rounded-full border px-3 text-xs font-semibold focus-visible:ring-2 focus-visible:ring-ring ${postFilter === filter ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:bg-muted'}`}
+                    className="filter-chip"
                     onClick={() => setPostFilter(filter)}
                   >
                     {filter}
@@ -1488,9 +1494,10 @@ export function ProfileView({ initialData }: { initialData: ProfilePageData }) {
                 ))}
               </div>}
               {visiblePosts.length === 0 ? (
-                <div className="rounded-2xl border border-border bg-card p-6 text-center">
-                  <MessageCircle className="mx-auto size-6 text-accent" aria-hidden="true" />
-                  <p className="mt-3 text-sm font-semibold">
+                <div className="profile-card profile-empty">
+                  <InabelDiamond className="corner-diamond" />
+                  <span className="sun-circle"><MessageCircle aria-hidden="true" /></span>
+                  <p>
                     {activeTab === 'Liked'
                       ? 'Wala ka pang liked na post.'
                       : activeTab === 'Saved'
@@ -1500,7 +1507,7 @@ export function ProfileView({ initialData }: { initialData: ProfilePageData }) {
                           : `Wala pang ${postFilter.toLocaleLowerCase()} na post.`}
                   </p>
                   {activeTab === 'Posts' && canPost && data.counts.posts === 0 && (
-                    <button type="button" className="mt-2 min-h-11 px-2 text-xs font-bold text-accent underline underline-offset-2" onClick={() => document.getElementById('profile-post-input')?.focus()}>
+                    <button type="button" className="pill-btn" onClick={() => document.getElementById('profile-post-input')?.focus()}>
                       Gumawa ng post
                     </button>
                   )}
@@ -1528,17 +1535,17 @@ export function ProfileView({ initialData }: { initialData: ProfilePageData }) {
                 </div>
               )}
               {activeTab === 'Posts' && postCursor && (
-                <Button type="button" variant="outline" disabled={postLoading} className="min-h-11 w-full rounded-xl" onClick={() => void loadMorePosts()}>
+                <Button type="button" variant="outline" disabled={postLoading} className="pill-btn w-full" onClick={() => void loadMorePosts()}>
                   {postLoading ? 'Naglo-load…' : 'Load more posts'}
                 </Button>
               )}
               {activeTab === 'Liked' && data.likedCursor && (
-                <Button type="button" variant="outline" disabled={activityLoading} className="min-h-11 w-full rounded-xl" onClick={() => void loadMoreActivity('Liked')}>
+                <Button type="button" variant="outline" disabled={activityLoading} className="pill-btn w-full" onClick={() => void loadMoreActivity('Liked')}>
                   {activityLoading ? 'Naglo-load…' : 'Load more liked posts'}
                 </Button>
               )}
               {activeTab === 'Saved' && data.savedCursor && (
-                <Button type="button" variant="outline" disabled={activityLoading} className="min-h-11 w-full rounded-xl" onClick={() => void loadMoreActivity('Saved')}>
+                <Button type="button" variant="outline" disabled={activityLoading} className="pill-btn w-full" onClick={() => void loadMoreActivity('Saved')}>
                   {activityLoading ? 'Naglo-load…' : 'Load more saved posts'}
                 </Button>
               )}
@@ -1549,18 +1556,25 @@ export function ProfileView({ initialData }: { initialData: ProfilePageData }) {
           {workTabType(activeTab) && (
             <>
               {visibleWorks.length === 0 ? (
-                <div className="rounded-2xl border border-border bg-card p-6 text-center">
-                  {activeTab === 'Art' ? <Brush className="mx-auto size-6 text-accent" /> : <BookOpen className="mx-auto size-6 text-accent" />}
-                  <p className="mt-3 text-sm font-semibold">Wala pang nailathalang {activeTab.toLocaleLowerCase()}.</p>
-                  {ownProfile && <Link href="/create/works/new" className="mt-2 inline-flex min-h-11 items-center text-xs font-bold text-accent underline underline-offset-2">Gumawa ng bagong work</Link>}
+                <div className="profile-card profile-empty">
+                  <InabelDiamond className="corner-diamond" />
+                  <span className="sun-circle" aria-hidden="true">
+                    {activeTab === 'Art' ? <Brush /> : <BookOpen />}
+                  </span>
+                  <p>Wala pang nailathalang {activeTab.toLocaleLowerCase()}.</p>
+                  {ownProfile && (
+                    <Link href="/create/works/new" className="pill-btn pill-btn-primary">
+                      <Pencil className="size-4" aria-hidden="true" /> Gumawa ng bagong work
+                    </Link>
+                  )}
                 </div>
               ) : (
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="profile-works">
                   {visibleWorks.map((work) => (
-                    <article key={work.id} className="relative overflow-hidden rounded-2xl border border-border bg-card">
+                    <article key={work.id} className="profile-card profile-work">
                       {!ownProfile && (
                         <details className="group absolute right-3 top-3 z-10">
-                          <summary className="inline-flex size-11 cursor-pointer list-none items-center justify-center rounded-full border border-border bg-card/95 shadow-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring" aria-label="Work actions">
+                          <summary className="round-btn profile-more" aria-label="Work actions">
                             <MoreHorizontal className="size-5" />
                           </summary>
                           <div role="menu" aria-label="Work actions" className="absolute right-0 z-20 mt-1 min-w-48 rounded-xl border border-border bg-card p-1 shadow-lg">
@@ -1576,7 +1590,7 @@ export function ProfileView({ initialData }: { initialData: ProfilePageData }) {
                           </div>
                         </details>
                       )}
-                      <div className="relative aspect-[16/9] bg-secondary">
+                      <div className="profile-work-cover">
                         {work.coverImageUrl ? (
                           <Image src={work.coverImageUrl} alt={`Cover for ${work.title}`} fill loading="lazy" sizes="(max-width: 640px) 100vw, 50vw" className="object-cover" unoptimized={!isSupabaseStorageImage(work.coverImageUrl)} />
                         ) : (
@@ -1585,12 +1599,13 @@ export function ProfileView({ initialData }: { initialData: ProfilePageData }) {
                           </div>
                         )}
                       </div>
-                      <div className="p-4">
-                        <h2 className="break-words font-serif text-lg font-bold">{work.title}</h2>
-                        <p className="mt-1 text-xs text-muted-foreground">
+                      <div className="banig-strip" aria-hidden="true" />
+                      <div className="profile-work-body">
+                        <h2>{work.title}</h2>
+                        <p className="profile-work-meta">
                           {[work.genre, work.language, work.status].filter(Boolean).join(' · ')}
                         </p>
-                        {work.synopsis && <p className="mt-2 line-clamp-3 text-sm leading-6 text-muted-foreground">{work.synopsis}</p>}
+                        {work.synopsis && <p className="profile-work-blurb line-clamp-3">{work.synopsis}</p>}
                       </div>
                     </article>
                   ))}
@@ -1598,7 +1613,7 @@ export function ProfileView({ initialData }: { initialData: ProfilePageData }) {
               )}
               {workError && <p role="alert" className="text-sm text-destructive">{workError}</p>}
               {activeWorkCursor && (
-                <Button type="button" variant="outline" disabled={workLoading} className="min-h-11 w-full rounded-xl" onClick={() => void loadMoreWorks()}>
+                <Button type="button" variant="outline" disabled={workLoading} className="pill-btn w-full" onClick={() => void loadMoreWorks()}>
                   {workLoading ? 'Naglo-load…' : 'Load more'}
                 </Button>
               )}
@@ -1608,31 +1623,32 @@ export function ProfileView({ initialData }: { initialData: ProfilePageData }) {
           {activeTab === 'About' && <AboutDetails profile={profile} />}
         </section>
 
-        <aside className="flex min-w-0 flex-col gap-3 sm:gap-4">
-          <Panel className="flex items-center gap-3 p-4">
-            <ProfileAvatar src={profile.avatarUrl} name={profile.displayName} className="size-14" imageSizes="56px" />
+        <aside className="profile-sidebar">
+          <Panel className="profile-card profile-summary">
+            <ProfileAvatar src={profile.avatarUrl} name={profile.displayName} className="size-14" imageSizes="60px" />
             <div className="min-w-0 flex-1">
-              <p className="eyebrow">{ownProfile ? 'Your StoryLines' : 'StoryLines profile'}</p>
-              <h2 className="mt-1 truncate font-serif text-lg font-bold">{profile.displayName}</h2>
-              <div className="mt-2 flex flex-wrap gap-1.5">
+              <p className="profile-summary-label">{ownProfile ? 'Your StoryLines' : 'StoryLines profile'}</p>
+              <h2>{profile.displayName}</h2>
+              <div className="profile-roles">
                 {profile.roles.map((role) => (
-                  <span key={role} className="rounded-full bg-secondary px-2.5 py-1 text-[10px] font-semibold">
+                  <span key={role} className={`profile-role profile-role-${role}`}>
                     {roleLabel(role)}
                   </span>
                 ))}
               </div>
             </div>
             {ownProfile && (
-              <button type="button" onClick={beginProfileEdit} aria-label="Edit your StoryLines profile" className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-border bg-secondary text-accent focus-visible:outline-2 focus-visible:outline-ring">
+              <button type="button" onClick={beginProfileEdit} aria-label="Edit your StoryLines profile" className="round-btn">
                 <Pencil className="size-4" aria-hidden="true" />
               </button>
             )}
           </Panel>
           <AboutDetails profile={profile} compact />
-          <Panel className="p-4">
-            <p className="eyebrow">Open for collaboration</p>
-            <div className="mt-3 flex items-center justify-between gap-3">
-              <span className="text-xs font-bold">
+          <Panel className="profile-card profile-section">
+            <InabelDiamond className="corner-diamond" />
+            <p className="sun-eyebrow"><SunOrMoon />Open for collaboration</p>
+            <div className="profile-collab">
+              <span>
                 {profile.collaborationRoles.length ? `Looking for: ${profile.collaborationRoles.join(', ')}` : 'Looking for collaborators'}
               </span>
               <button
@@ -1642,34 +1658,36 @@ export function ProfileView({ initialData }: { initialData: ProfilePageData }) {
                 aria-label="Open for collaboration"
                 onClick={() => void toggleCollaboration()}
                 disabled={!ownProfile || collaborationPending}
-                className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full p-1 transition-colors focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none disabled:cursor-default ${profile.openForCollaboration ? 'bg-accent' : 'bg-muted'}`}
+                className="profile-switch"
               >
-                <span className={`size-5 rounded-full bg-white shadow transition-transform motion-reduce:transition-none ${profile.openForCollaboration ? 'translate-x-5' : 'translate-x-0'}`} />
+                <span />
               </button>
             </div>
             {ownProfile ? (
-              <button type="button" className="mt-2 min-h-11 rounded-full border border-border px-3 text-xs font-semibold hover:bg-muted" onClick={() => setEditing(true)}>
+              <button type="button" className="pill-btn" onClick={() => setEditing(true)}>
+                <UsersRound className="size-4" aria-hidden="true" />
                 {editing ? 'Edit collaboration roles above' : 'Edit collaboration preferences'}
               </button>
             ) : (
               <Link
                 href={`/messages?user=${encodeURIComponent(profile.id)}`}
-                className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-full border border-border px-3 text-xs font-semibold hover:bg-muted"
+                className="pill-btn"
               >
                 <MessageCircle className="size-4" aria-hidden="true" />
                 Message {profile.openForCollaboration ? 'about collaborating' : 'this creator'}
               </Link>
             )}
           </Panel>
-          <Panel className="p-4">
-            <p className="eyebrow">Links</p>
-            <div className="mt-3 flex flex-wrap gap-x-3 gap-y-2 text-xs">
+          <Panel className="profile-card profile-section">
+            <InabelDiamond className="corner-diamond" />
+            <p className="sun-eyebrow"><SunOrMoon />Links</p>
+            <div className="profile-links">
               <ProfileLink label="Facebook" href={profile.facebookUrl} />
               <ProfileLink label="Instagram" href={profile.instagramUrl} />
               <ProfileLink label="Portfolio" href={profile.portfolioUrl} />
             </div>
             {ownProfile && !profile.facebookUrl && !profile.instagramUrl && !profile.portfolioUrl && (
-              <button type="button" className="mt-2 min-h-11 text-xs font-semibold text-accent underline underline-offset-2" onClick={() => setEditing(true)}>Add your links</button>
+              <button type="button" className="profile-text-btn mt-1" onClick={() => setEditing(true)}>Add your links</button>
             )}
           </Panel>
         </aside>
@@ -1680,28 +1698,44 @@ export function ProfileView({ initialData }: { initialData: ProfilePageData }) {
 
 function ProfileLink({ label, href }: { label: string; href: string | null }) {
   const safeUrl = safeExternalUrl(href)
-  if (!safeUrl) return <span className="text-muted-foreground">{label}</span>
+  if (!safeUrl) {
+    return (
+      <span className="profile-link">
+        <Link2 aria-hidden="true" /> {label}
+      </span>
+    )
+  }
   return (
-    <a href={safeUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1 font-semibold text-accent underline-offset-2 hover:underline">
-      {label}<ExternalLink className="size-3" aria-hidden="true" />
+    <a href={safeUrl} target="_blank" rel="noreferrer" className="profile-link">
+      <Link2 aria-hidden="true" /> {label}
     </a>
   )
 }
 
 function AboutDetails({ profile, compact = false }: { profile: ProfileRecord; compact?: boolean }) {
   return (
-    <Panel className="p-4">
-      <p className="eyebrow">About</p>
-      <p className={`mt-3 whitespace-pre-wrap break-words text-sm leading-6 ${compact ? 'line-clamp-4' : ''}`}>
+    <Panel className="profile-card profile-section">
+      <InabelDiamond className="corner-diamond" />
+      <p className="sun-eyebrow"><SunOrMoon />About</p>
+      <p className={`profile-bio ${compact ? 'line-clamp-4' : ''}`}>
         {profile.bio || 'This creator has not added a bio yet.'}
       </p>
-      <dl className="mt-3 flex flex-col gap-2 text-xs leading-5 text-muted-foreground">
-        <div><dt className="sr-only">Joined</dt><dd>Joined {new Date(profile.createdAt).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</dd></div>
-        <div><dt className="sr-only">Writes in</dt><dd>Writes in {profile.writingLanguages.length ? profile.writingLanguages.join(' · ') : '—'}</dd></div>
-        <div><dt className="sr-only">Favorite genres</dt><dd>Favorite genres: {profile.favoriteGenres.length ? profile.favoriteGenres.join(' · ') : '—'}</dd></div>
+      <dl className="profile-facts">
+        <div>
+          <dt className="sr-only">Joined</dt>
+          <dd><CalendarDays aria-hidden="true" /><span>Joined {new Date(profile.createdAt).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</span></dd>
+        </div>
+        <div>
+          <dt className="sr-only">Writes in</dt>
+          <dd><Pencil aria-hidden="true" /><span>Writes in {profile.writingLanguages.length ? profile.writingLanguages.join(' · ') : '—'}</span></dd>
+        </div>
+        <div>
+          <dt className="sr-only">Favorite genres</dt>
+          <dd><Heart aria-hidden="true" /><span>Favorite genres: {profile.favoriteGenres.length ? profile.favoriteGenres.join(' · ') : '—'}</span></dd>
+        </div>
       </dl>
       {!compact && profile.roles.length > 0 && (
-        <p className="mt-3 text-xs text-muted-foreground">
+        <p className="mt-3 text-[13px] text-muted-foreground">
           {profile.roles.includes('writer') && <PenLine className="mr-1 inline size-3" aria-hidden="true" />}
           {profile.roles.includes('artist') && <Brush className="mr-1 inline size-3" aria-hidden="true" />}
           {profile.roles.map(roleLabel).join(' · ')}

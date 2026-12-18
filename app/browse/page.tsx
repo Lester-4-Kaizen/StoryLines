@@ -9,7 +9,7 @@ async function BrowsePageContent() {
 
 export default function Page() {
   return (
-    <Suspense fallback={<div className="min-h-[24rem] animate-pulse rounded-2xl bg-card/60 motion-reduce:animate-none" aria-label="Naglo-load ng mga nailathalang gawa" />}>
+    <Suspense fallback={<div className="sl-page min-h-[24rem] animate-pulse rounded-2xl bg-card/60 motion-reduce:animate-none" aria-label="Naglo-load ng mga nailathalang gawa" />}>
       <BrowsePageContent />
     </Suspense>
   )

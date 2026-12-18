@@ -3,8 +3,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Ban, Check, Moon, Sun } from 'lucide-react'
+import { Ban, BookOpen, Check, ChevronDown, ImageIcon, PenLine, RotateCcw, Sun, Trash2 } from 'lucide-react'
+import { InabelDiamond } from '@/components/shared/inabel-pattern'
 import { Panel } from '@/components/shared/panel'
+import { CrescentMoon, SunOrMoon } from '@/components/shared/sun-or-moon'
 import { PwaInstallPanel } from '@/components/shared/pwa-install-panel'
 import { WarningAppealsPanel } from '@/components/moderation/warning-appeals-panel'
 import { getSupabaseClient } from '@/lib/supabase'
@@ -295,49 +297,53 @@ export function SettingsView({
   }
 
   return (
-      <div className="mx-auto w-full max-w-5xl space-y-8">
+      <div>
         {section === 'account' && (
-        <section id="settings-account" className="space-y-3">
+        <section id="settings-account">
           <div>
-            <p className="eyebrow">Account</p>
-            <h2 className="mt-1 font-serif text-2xl font-bold">Roles and capabilities</h2>
+            <p className="sun-eyebrow settings-eyebrow"><SunOrMoon />Account</p>
+            <h2 className="settings-title">Roles and capabilities</h2>
           </div>
-          <Panel className="p-5 sm:p-7 lg:p-8">
-            <span className="eyebrow">Ikaw ang masusunod dito</span>
-            <h3 className="mt-3 font-serif text-2xl font-bold sm:text-3xl">Upgrade account</h3>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
+          <Panel className="settings-card">
+            <InabelDiamond className="corner-diamond" />
+            <span className="sun-eyebrow settings-eyebrow"><SunOrMoon />Ikaw ang masusunod dito</span>
+            <h3 className="settings-card-title">Upgrade account</h3>
+            <p className="settings-text">
               Puwede kang pumili ng higit sa isang role. Ikaw ang bahala kung paano sasali. Switch any badge on or off at any time.
             </p>
             {isLoggedIn && (
-              <Link href="/settings/privacy#blocked-accounts" className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-accent hover:underline">
+              <Link href="/settings/privacy#blocked-accounts" className="settings-blocked-link">
                 <Ban className="size-4" aria-hidden="true" /> Manage blocked accounts
               </Link>
             )}
-            <div className="mt-5 border-t border-border">
-              <div className="flex items-center gap-4 border-b border-border py-4">
+            <div className="role-rows">
+              <div className="role-row">
+                <span className="role-icon role-icon-reader"><BookOpen aria-hidden="true" /></span>
                 <div className="min-w-0 flex-1">
-                  <h2 className="text-sm font-bold">Reader</h2>
-                  <p className="mt-1 text-sm leading-6 text-muted-foreground">Read stories and comics, follow creators, and join the conversation.</p>
-                  <p className="mt-1 text-xs text-muted-foreground">Always on</p>
+                  <h2>Reader</h2>
+                  <p className="role-text">Read stories and comics, follow creators, and join the conversation.</p>
+                  <p className="role-meta">Always on</p>
                 </div>
-                <span className="shrink-0 rounded-full border border-border px-3 py-1.5 text-xs font-bold">Included</span>
+                <span className="role-included"><Check aria-hidden="true" />Included</span>
               </div>
-              <div className="flex items-center gap-4 border-b border-border py-4">
+              <div className="role-row">
+                <span className="role-icon role-icon-writer"><PenLine aria-hidden="true" /></span>
                 <div className="min-w-0 flex-1">
-                  <h2 className="text-sm font-bold">Writer badge</h2>
-                  <p className="mt-1 text-sm leading-6 text-muted-foreground">Maglathala ng kuwento at magbahagi sa community.</p>
-                  <p className="mt-1 text-xs text-muted-foreground">Unlocks: publishing stories · posting in Community · Story editor</p>
+                  <h2>Writer badge</h2>
+                  <p className="role-text">Maglathala ng kuwento at magbahagi sa community.</p>
+                  <p className="role-meta">Unlocks: publishing stories · posting in Community · Story editor</p>
                 </div>
                 <label className="flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center">
                   <span className="sr-only">Writer badge</span>
                   <input type="checkbox" checked={draftBadges.includes('writer')} onChange={() => toggleDraftBadge('writer')} className="toggle" />
                 </label>
               </div>
-              <div className="flex items-center gap-4 border-b border-border py-4">
+              <div className="role-row">
+                <span className="role-icon role-icon-artist"><ImageIcon aria-hidden="true" /></span>
                 <div className="min-w-0 flex-1">
-                  <h2 className="text-sm font-bold">Artist / Comics badge</h2>
-                  <p className="mt-1 text-sm leading-6 text-muted-foreground">Mag-publish ng comics at ibahagi ang mga illustrated na likha mo.</p>
-                  <p className="mt-1 text-xs text-muted-foreground">Unlocks: publishing comics · art portfolio · posting in Community</p>
+                  <h2>Artist / Comics badge</h2>
+                  <p className="role-text">Mag-publish ng comics at ibahagi ang mga illustrated na likha mo.</p>
+                  <p className="role-meta">Unlocks: publishing comics · art portfolio · posting in Community</p>
                 </div>
                 <label className="flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center">
                   <span className="sr-only">Artist badge</span>
@@ -346,33 +352,35 @@ export function SettingsView({
               </div>
             </div>
             {badges.length > 1 && (
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background p-4">
-                <div>
-                  <label htmlFor="active-role" className="text-sm font-bold">Active role</label>
-                  <p className="mt-1 text-xs text-muted-foreground">Piliin kung Reader, Writer, o Artist ang gagamitin sa Community.</p>
+              <div className="active-role">
+                <div className="min-w-0 flex-1 basis-60">
+                  <label htmlFor="active-role">Active role</label>
+                  <p>Piliin kung Reader, Writer, o Artist ang gagamitin sa Community.</p>
                 </div>
-                <select
-                  id="active-role"
-                  value={activeRole}
-                  disabled={roleSaving}
-                  onChange={(event) => {
-                    const selected = event.target.value
-                    if (selected === 'reader' || selected === 'writer' || selected === 'artist') {
-                      void selectRole(selected)
-                    }
-                  }}
-                  className="min-h-11 rounded-lg border border-border bg-card px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60"
-                >
-                  {badges.map((badge) => (
-                    <option key={badge} value={badge}>
-                      {badge === 'artist' ? 'Artist / Comics' : badge.charAt(0).toUpperCase() + badge.slice(1)}
-                    </option>
-                  ))}
-                </select>
+                <span className="active-role-select">
+                  <select
+                    id="active-role"
+                    value={activeRole}
+                    disabled={roleSaving}
+                    onChange={(event) => {
+                      const selected = event.target.value
+                      if (selected === 'reader' || selected === 'writer' || selected === 'artist') {
+                        void selectRole(selected)
+                      }
+                    }}
+                  >
+                    {badges.map((badge) => (
+                      <option key={badge} value={badge}>
+                        {badge === 'artist' ? 'Artist / Comics' : badge.charAt(0).toUpperCase() + badge.slice(1)}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown aria-hidden="true" />
+                </span>
                 {roleError && <p role="alert" className="w-full text-sm text-destructive">{roleError}</p>}
               </div>
             )}
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="settings-footer">
               <div aria-live="polite" className="text-sm text-muted-foreground">
                 {saveError ? <span role="alert" className="text-destructive">{saveError}</span> : saved ? 'Changes saved.' : 'Your badges show on your profile.'}
               </div>
@@ -380,7 +388,7 @@ export function SettingsView({
                 type="button"
                 onClick={() => void saveChanges()}
                 disabled={saving || draftBadges.length === badges.length && draftBadges.every((badge) => badges.includes(badge))}
-                className="min-h-11 rounded-full bg-accent px-5 text-sm font-bold text-accent-foreground hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60"
+                className="pill-btn pill-btn-primary settings-save"
               >
                 {saving ? 'Saving…' : 'Save changes'}
               </button>
@@ -390,41 +398,45 @@ export function SettingsView({
         )}
 
         {section === 'privacy' && (
-          <section id="settings-safety" className="space-y-3">
+          <section id="settings-safety">
             <div>
-              <p className="eyebrow">Privacy &amp; safety</p>
-              <h2 className="mt-1 font-serif text-2xl font-bold">Your safety settings</h2>
+              <p className="sun-eyebrow settings-eyebrow"><SunOrMoon />Privacy &amp; safety</p>
+              <h2 className="settings-title">Your safety settings</h2>
             </div>
             {isLoggedIn ? (
-            <div className="grid items-start gap-4 lg:grid-cols-2">
+            <div className="settings-cards">
               <div id="blocked-accounts" className="scroll-mt-24">
-                <Panel className="p-5 sm:p-7 lg:p-8">
-                  <span className="eyebrow">Privacy and safety</span>
-                  <h3 className="mt-2 font-serif text-2xl font-bold">Blocked accounts</h3>
-                  <p className="mt-2 text-sm leading-6 text-muted-foreground">Blocked accounts are hidden from your profiles, feeds, works, and messages, and you are automatically unfollowed. Unblock here to see them again; following will not be restored automatically.</p>
+                <Panel className="settings-card">
+            <InabelDiamond className="corner-diamond" />
+                  <span className="sun-eyebrow settings-eyebrow"><SunOrMoon />Privacy and safety</span>
+                  <h3 className="settings-card-title">Blocked accounts</h3>
+                  <p className="settings-text">Blocked accounts are hidden from your profiles, feeds, works, and messages, and you are automatically unfollowed. Unblock here to see them again; following will not be restored automatically.</p>
                   {blockedLoading ? (
                     <p className="mt-4 text-sm text-muted-foreground" role="status">Loading blocked accounts…</p>
                   ) : blockedError ? (
                     <p className="mt-4 text-sm text-destructive" role="alert">{blockedError}</p>
                   ) : blockedAccounts.length ? (
-                    <ul className="mt-4 divide-y divide-border rounded-xl border border-border">
+                    <ul className="blocked-list">
                       {blockedAccounts.map((account) => (
-                        <li key={account.id} className="flex min-h-16 items-center gap-3 px-3 py-2 sm:px-4">
-                          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary text-muted-foreground">
-                            <Ban className="size-4" aria-hidden="true" />
+                        <li key={account.id}>
+                          <span className="settings-ban">
+                            <Ban aria-hidden="true" />
                           </span>
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-semibold">{account.displayName}</span>
-                            <span className="block truncate text-xs text-muted-foreground">@{account.username}</span>
+                            <span className="block truncate text-[15px] font-bold">{account.displayName}</span>
+                            <span className="block truncate text-[13px] text-muted-foreground">@{account.username}</span>
                           </span>
-                          <button type="button" onClick={() => void unblockAccount(account.id)} disabled={unblockingAccountId !== null} className="min-h-11 shrink-0 rounded-full border border-border px-4 text-sm font-semibold hover:border-accent hover:text-accent disabled:opacity-60">
+                          <button type="button" onClick={() => void unblockAccount(account.id)} disabled={unblockingAccountId !== null} className="pill-btn">
                             {unblockingAccountId === account.id ? 'Unblocking…' : 'Unblock'}
                           </button>
                         </li>
                       ))}
                     </ul>
                   ) : (
-                    <p className="mt-4 rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">You haven’t blocked any accounts.</p>
+                    <p className="blocked-empty">
+                      <span className="settings-ban"><Ban aria-hidden="true" /></span>
+                      You haven’t blocked any accounts.
+                    </p>
                   )}
                 </Panel>
               </div>
@@ -434,10 +446,11 @@ export function SettingsView({
               </div>
             </div>
             ) : (
-              <Panel className="p-5 sm:p-7">
-                <h3 className="font-serif text-xl font-bold">Sign in to manage privacy and safety</h3>
-                <p className="mt-2 text-sm leading-6 text-muted-foreground">Blocked accounts and warning appeals are available when you’re signed in.</p>
-                <Link href="/login?next=%2Fsettings%2Fprivacy" className="mt-4 inline-flex min-h-11 items-center rounded-full bg-accent px-5 text-sm font-bold text-accent-foreground">
+              <Panel className="settings-card">
+                <InabelDiamond className="corner-diamond" />
+                <h3 className="settings-card-title">Sign in to manage privacy and safety</h3>
+                <p className="settings-text">Blocked accounts and warning appeals are available when you’re signed in.</p>
+                <Link href="/login?next=%2Fsettings%2Fprivacy" className="pill-btn pill-btn-primary settings-action">
                   Sign in
                 </Link>
               </Panel>
@@ -446,44 +459,60 @@ export function SettingsView({
         )}
 
         {section === 'appearance' && (
-        <section id="settings-appearance" className="space-y-3">
+        <section id="settings-appearance">
           <div>
-            <p className="eyebrow">Personalization</p>
-            <h2 className="mt-1 font-serif text-2xl font-bold">Appearance &amp; device</h2>
+            <p className="sun-eyebrow settings-eyebrow"><SunOrMoon />Personalization</p>
+            <h2 className="settings-title">Appearance &amp; device</h2>
           </div>
-          <div className="grid gap-4 md:grid-cols-2">
-          <Panel className="p-5 sm:p-7 lg:p-8">
-            <span className="eyebrow">Personalize your reading space</span>
-            <h3 className="mt-2 font-serif text-2xl font-bold">Theme mode</h3>
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">Piliin ang komportableng itsura ng StoryLines sa device na ito.</p>
-            <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2" role="group" aria-label="Theme mode">
+          <div className="settings-cards settings-cards-even">
+          <Panel className="settings-card">
+            <InabelDiamond className="corner-diamond" />
+            <span className="sun-eyebrow settings-eyebrow"><SunOrMoon />Personalize your reading space</span>
+            <h3 className="settings-card-title">Theme mode</h3>
+            <p className="settings-text">Piliin ang komportableng itsura ng StoryLines sa device na ito.</p>
+            <div className="theme-options" role="group" aria-label="Theme mode">
               <button
                 type="button"
                 aria-pressed={themeMode === 'light'}
                 onClick={() => setThemeMode('light')}
-                className={`flex min-h-14 items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-                  themeMode === 'light' ? 'border-accent bg-secondary text-foreground' : 'border-border bg-card hover:bg-muted'
-                }`}
+                className="theme-option"
               >
-                <span className="inline-flex items-center gap-3"><Sun className="size-5 text-accent" /> Light</span>
-                {themeMode === 'light' && <Check className="size-4 text-accent" aria-hidden="true" />}
+                <span className="theme-preview theme-preview-light" aria-hidden="true">
+                  <span className="theme-preview-title" />
+                  <span className="theme-preview-line" />
+                  <span className="theme-preview-button" />
+                </span>
+                <span className="theme-option-label">
+                  <Sun aria-hidden="true" /> Light
+                  <span className="theme-check" aria-hidden="true">
+                    {themeMode === 'light' && <Check />}
+                  </span>
+                </span>
               </button>
               <button
                 type="button"
                 aria-pressed={themeMode === 'dark'}
                 onClick={() => setThemeMode('dark')}
-                className={`flex min-h-14 items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-                  themeMode === 'dark' ? 'border-accent bg-secondary text-foreground' : 'border-border bg-card hover:bg-muted'
-                }`}
+                className="theme-option"
               >
-                <span className="inline-flex items-center gap-3"><Moon className="size-5 text-accent" /> Dark</span>
-                {themeMode === 'dark' && <Check className="size-4 text-accent" aria-hidden="true" />}
+                <span className="theme-preview theme-preview-dark" aria-hidden="true">
+                  <span className="theme-preview-title" />
+                  <span className="theme-preview-line" />
+                  <span className="theme-preview-button" />
+                </span>
+                <span className="theme-option-label">
+                  <CrescentMoon /> Dark
+                  <span className="theme-check" aria-hidden="true">
+                    {themeMode === 'dark' && <Check />}
+                  </span>
+                </span>
               </button>
             </div>
           </Panel>
 
-          <Panel className="p-5 sm:p-7 lg:p-8">
-            <span className="eyebrow">StoryLines on your device</span>
+          <Panel className="settings-card">
+            <InabelDiamond className="corner-diamond" />
+            <span className="sun-eyebrow settings-eyebrow settings-eyebrow-sea"><SunOrMoon />StoryLines on your device</span>
             <PwaInstallPanel />
           </Panel>
           </div>
@@ -491,26 +520,27 @@ export function SettingsView({
         )}
 
         {section === 'account-data' && (
-        <section id="settings-account-data" className="space-y-3">
+        <section id="settings-account-data">
           <div>
-            <p className="eyebrow">Account management</p>
-            <h2 className="mt-1 font-serif text-2xl font-bold">Manage your account data</h2>
+            <p className="sun-eyebrow settings-eyebrow"><SunOrMoon />Account management</p>
+            <h2 className="settings-title">Manage your account data</h2>
           </div>
-          <div className="grid items-start gap-4 lg:grid-cols-2">
-          <Panel className="border-border p-5 sm:p-7 lg:p-8">
-            <span className="eyebrow">Keep your login</span>
-            <h3 className="mt-2 font-serif text-2xl font-bold">Reset account data</h3>
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+          <div className="settings-cards">
+          <Panel className="settings-card">
+            <InabelDiamond className="corner-diamond" />
+            <span className="sun-eyebrow settings-eyebrow settings-eyebrow-sun"><SunOrMoon />Keep your login</span>
+            <h3 className="settings-card-title">Reset account data</h3>
+            <p className="settings-text">
               Buburahin ang stories, comics, chapters, posts, comments, likes, saves, follows, messages, reading history, profile photo, at iba pang account data mo. Babalik sa Reader ang account, pero mananatili ang email, username, display name, at login mo. Hindi ito password reset.
             </p>
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              Hindi mababawi ang data pagkatapos ng reset. Kung gusto mo lang palitan ang password, <Link href="/forgot-password" className="font-semibold text-accent underline underline-offset-2">mag-reset ng password</Link> sa halip.
+            <p className="settings-text">
+              Hindi mababawi ang data pagkatapos ng reset. Kung gusto mo lang palitan ang password, <Link href="/forgot-password" className="settings-link">mag-reset ng password</Link> sa halip.
             </p>
             {resetNotice && <p role="status" className="mt-3 text-sm text-muted-foreground">{resetNotice}</p>}
             {!isLoggedIn ? (
               <Link
                 href="/login?next=%2Fsettings%2Faccount-data"
-                className="mt-4 inline-flex min-h-11 items-center rounded-full border border-border px-5 text-sm font-bold hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                className="pill-btn settings-action"
               >
                 Mag-log in para magpatuloy
               </Link>
@@ -522,8 +552,9 @@ export function SettingsView({
                   setResetError(null)
                   setResetNotice(null)
                 }}
-                className="mt-4 min-h-11 rounded-full border border-border px-5 text-sm font-bold hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="pill-btn settings-action"
               >
+                <RotateCcw className="size-4" aria-hidden="true" />
                 Reset account data
               </button>
             ) : (
@@ -538,7 +569,7 @@ export function SettingsView({
                   value={resetConfirmation}
                   onChange={(event) => setResetConfirmation(event.target.value)}
                   disabled={resetPending}
-                  className="min-h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+                  className="settings-input"
                   aria-describedby={resetError ? 'reset-account-error' : undefined}
                   required
                 />
@@ -552,14 +583,14 @@ export function SettingsView({
                       setResetConfirmation('')
                       setResetError(null)
                     }}
-                    className="min-h-11 rounded-full border border-border px-5 text-sm font-semibold hover:bg-muted disabled:opacity-60"
+                    className="pill-btn"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={resetPending || resetConfirmation !== 'RESET'}
-                    className="min-h-11 rounded-full bg-accent px-5 text-sm font-bold text-accent-foreground hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="pill-btn pill-btn-primary"
                   >
                     {resetPending ? 'Resetting account…' : 'Reset all account data'}
                   </button>
@@ -568,19 +599,20 @@ export function SettingsView({
             )}
           </Panel>
 
-          <Panel className="border-destructive/40 p-5 sm:p-7 lg:p-8">
-            <span className="eyebrow text-destructive">Irreversible action</span>
-            <h3 className="mt-2 font-serif text-2xl font-bold">Delete account</h3>
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+          <Panel className="settings-card settings-card-danger">
+            <InabelDiamond className="corner-diamond" />
+            <span className="sun-eyebrow settings-eyebrow settings-eyebrow-danger"><SunOrMoon />Irreversible action</span>
+            <h3 className="settings-card-title">Delete account</h3>
+            <p className="settings-text">
               Permanenteng mabubura ang profile, posts, comments, stories, comics, likes, saves, follows, messages, at uploaded images mo. Hindi na ito maibabalik.
             </p>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Kung password lang ang gusto mong palitan, <Link href="/forgot-password" className="font-semibold text-accent underline underline-offset-2">mag-reset ng password</Link> sa halip.
+            <p className="settings-text">
+              Kung password lang ang gusto mong palitan, <Link href="/forgot-password" className="settings-link">mag-reset ng password</Link> sa halip.
             </p>
             {!isLoggedIn ? (
               <Link
                 href="/login?next=%2Fsettings%2Faccount-data"
-                className="mt-4 inline-flex min-h-11 items-center rounded-full border border-border px-5 text-sm font-bold hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                className="pill-btn settings-action"
               >
                 Mag-log in para magpatuloy
               </Link>
@@ -591,8 +623,9 @@ export function SettingsView({
                   setDeleteOpen(true)
                   setDeleteError(null)
                 }}
-                className="mt-4 min-h-11 rounded-full border border-destructive px-5 text-sm font-bold text-destructive hover:bg-destructive/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="pill-btn settings-action settings-delete"
               >
+                <Trash2 className="size-4" aria-hidden="true" />
                 Permanently delete account
               </button>
             ) : (
@@ -607,7 +640,7 @@ export function SettingsView({
                   value={deleteConfirmation}
                   onChange={(event) => setDeleteConfirmation(event.target.value)}
                   disabled={deletePending}
-                  className="min-h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+                  className="settings-input"
                   aria-describedby={deleteError ? 'delete-account-error' : undefined}
                   required
                 />
@@ -621,14 +654,14 @@ export function SettingsView({
                       setDeleteConfirmation('')
                       setDeleteError(null)
                     }}
-                    className="min-h-11 rounded-full border border-border px-5 text-sm font-semibold hover:bg-muted disabled:opacity-60"
+                    className="pill-btn"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={deletePending || deleteConfirmation !== 'DELETE'}
-                    className="min-h-11 rounded-full bg-destructive px-5 text-sm font-bold text-destructive-foreground hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="pill-btn pill-btn-danger"
                   >
                     {deletePending ? 'Deleting account…' : 'Delete everything'}
                   </button>

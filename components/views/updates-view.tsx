@@ -9,6 +9,9 @@ import {
   BellOff,
   BookOpen,
   Brush,
+  Check,
+  CornerUpLeft,
+  Eye,
   Heart,
   MessageCircle,
   Megaphone,
@@ -17,8 +20,10 @@ import {
   UsersRound,
   UserPlus,
 } from 'lucide-react'
+import { InabelDiamond } from '@/components/shared/inabel-pattern'
 import { Panel } from '@/components/shared/panel'
 import { ProfileAvatar } from '@/components/shared/profile-avatar'
+import { SunOrMoon } from '@/components/shared/sun-or-moon'
 import { useAppState } from '@/lib/app-state'
 import { getSupabaseClient } from '@/lib/supabase'
 
@@ -880,34 +885,34 @@ export function UpdatesView() {
   const filteredFollowingAuthors = followedAuthors.filter((author) => !mutedAuthorIds.has(author.id))
 
   return (
-    <div className="mx-auto w-full max-w-7xl">
-      <header className="mb-5">
-        <span className="eyebrow">Your StoryLines</span>
-        <h1 className="mt-1 font-serif text-3xl font-bold">Updates</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Bagong balita mula sa mga author na sinusundan mo.</p>
+    <div className="sl-page updates-page">
+      <header className="updates-header">
+        <span className="sun-eyebrow"><SunOrMoon />Your StoryLines</span>
+        <h1>Updates</h1>
+        <p>Bagong balita mula sa mga author na sinusundan mo.</p>
       </header>
 
-      <div className="mb-5 flex gap-6 border-b border-border" role="tablist" aria-label="Updates">
-        <button type="button" role="tab" aria-selected={tab === 'authors'} onClick={() => setTab('authors')} className={`min-h-12 border-b-2 px-1 text-sm font-bold ${tab === 'authors' ? 'border-accent text-foreground' : 'border-transparent text-muted-foreground'}`}>
+      <div className="updates-tabs" role="tablist" aria-label="Updates">
+        <button type="button" role="tab" aria-selected={tab === 'authors'} onClick={() => setTab('authors')} className="updates-tab">
           From authors you follow{unreadUpdates.length ? ` · ${unreadUpdates.length}` : ''}
         </button>
-        <button type="button" role="tab" aria-selected={tab === 'activity'} onClick={() => setTab('activity')} className={`relative min-h-12 border-b-2 px-1 text-sm font-bold ${tab === 'activity' ? 'border-accent text-foreground' : 'border-transparent text-muted-foreground'}`}>
+        <button type="button" role="tab" aria-selected={tab === 'activity'} onClick={() => setTab('activity')} className="updates-tab">
           Activity{unreadNotificationCount ? ` · ${unreadNotificationCount}` : ''}
         </button>
       </div>
 
       {error && (
-        <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-card p-4">
+        <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-destructive/30 bg-card p-4">
           <p className="min-w-0 flex-1 text-sm text-destructive">{error}</p>
           <button type="button" onClick={() => setReloadVersion((version) => version + 1)} className="min-h-10 text-sm font-bold text-accent">Try again</button>
         </div>
       )}
 
       {tab === 'authors' ? (
-        <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-[minmax(0,1fr)_17rem]">
+        <div className="updates-layout">
           <section aria-label="Updates from authors you follow" className="min-w-0">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap gap-2" aria-label="Filter author updates">
+            <div className="updates-filters">
+              <div className="filter-chips" aria-label="Filter author updates">
                 {([
                   ['all', 'All'],
                   ['new-chapters', 'New chapters'],
@@ -916,12 +921,13 @@ export function UpdatesView() {
                   ['announcements', 'Announcements'],
                   ['completed', 'Completed stories'],
                 ] as const).map(([value, label]) => (
-                  <button key={value} type="button" aria-pressed={authorFilter === value} onClick={() => setAuthorFilter(value)} className={`min-h-9 rounded-full border px-3 text-xs font-bold ${authorFilter === value ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-foreground hover:border-accent'}`}>
+                  <button key={value} type="button" aria-pressed={authorFilter === value} onClick={() => setAuthorFilter(value)} className="filter-chip">
                     {label}
                   </button>
                 ))}
               </div>
-              <button type="button" disabled={!unreadUpdates.length || saving} onClick={() => void markUpdatesSeen()} className="min-h-9 rounded-full border border-border px-3 text-xs font-bold hover:bg-muted disabled:opacity-50">
+              <button type="button" disabled={!unreadUpdates.length || saving} onClick={() => void markUpdatesSeen()} className="pill-btn">
+                <Check aria-hidden="true" />
                 {saving ? 'Saving…' : 'Mark all as seen'}
               </button>
             </div>
@@ -930,17 +936,17 @@ export function UpdatesView() {
                 {[0, 1, 2].map((item) => <div key={item} className="h-32 animate-pulse rounded-2xl bg-secondary/50" />)}
               </div>
             ) : !isLoggedIn ? (
-              <Panel className="py-12 text-center">
-                <BookOpen className="mx-auto size-8 text-accent" />
-                <h2 className="mt-3 font-serif text-xl font-bold">Sign in to see author updates</h2>
-                <Link href="/login?next=%2Fupdates" className="mt-4 inline-flex min-h-10 items-center rounded-full bg-accent px-4 text-sm font-bold text-accent-foreground">Log in</Link>
+              <Panel className="updates-card updates-empty">
+                <span className="sun-circle"><BookOpen /></span>
+                <h2>Sign in to see author updates</h2>
+                <Link href="/login?next=%2Fupdates" className="pill-btn pill-btn-primary">Log in</Link>
               </Panel>
             ) : visibleUpdates.length ? (
               <>
                 {groupedUpdates.today.length > 0 && (
                   <section aria-label="Today">
-                    <h2 className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Today</h2>
-                    <ul className="space-y-2">
+                    <h2 className="line-label">Today</h2>
+                    <ul className="space-y-3">
                       {groupedUpdates.today.map((update) => <AuthorUpdateCard key={update.id} update={update} onOpen={() => {
                         if (!update.seen) {
                           void getSupabaseClient().from('community_followed_update_reads')
@@ -956,8 +962,8 @@ export function UpdatesView() {
                 )}
                 {groupedUpdates.thisWeek.length > 0 && (
                   <section className="mt-4" aria-label="This week">
-                    <h2 className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">This week</h2>
-                    <ul className="space-y-2">
+                    <h2 className="line-label">This week</h2>
+                    <ul className="space-y-3">
                       {groupedUpdates.thisWeek.map((update) => <AuthorUpdateCard key={update.id} update={update} onOpen={() => {
                         if (!update.seen) {
                           void getSupabaseClient().from('community_followed_update_reads')
@@ -973,46 +979,47 @@ export function UpdatesView() {
                 )}
               </>
             ) : (
-              <Panel className="px-5 py-12 text-center">
-                <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-secondary text-accent"><BookOpen className="size-5" /></span>
-                <h2 className="mt-4 font-serif text-xl font-bold">Walang laman? Follow some authors.</h2>
-                <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted-foreground">New chapters and episodes from authors you follow will show up here.</p>
-                <Link href="/browse?tab=Authors" className="mt-4 inline-flex min-h-10 items-center rounded-full bg-accent px-4 text-sm font-bold text-accent-foreground">Find authors</Link>
+              <Panel className="updates-card updates-empty">
+                <InabelDiamond className="corner-diamond" />
+                <span className="sun-circle"><BookOpen /></span>
+                <h2>Walang laman? Follow some authors.</h2>
+                <p>New chapters and episodes from authors you follow will show up here.</p>
+                <Link href="/browse?tab=Authors" className="pill-btn pill-btn-primary"><UsersRound aria-hidden="true" />Find authors</Link>
               </Panel>
             )}
           </section>
 
-          <aside className="hidden space-y-4 md:block" aria-label="Authors you follow">
-            <Panel>
+          <aside className="hidden md:block" aria-label="Authors you follow">
+            <Panel className="updates-card following-card">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Following · {filteredFollowingAuthors.length}</h2>
-                <Link href="/browse?tab=Authors" className="text-xs font-bold text-accent hover:underline">See all</Link>
+                <h2>Following · {filteredFollowingAuthors.length}</h2>
+                <Link href="/browse?tab=Authors" className="following-all">See all</Link>
               </div>
               {filteredFollowingAuthors.length ? (
-                <ul className="mt-3 space-y-2">
+                <ul className="following-list">
                   {filteredFollowingAuthors.slice(0, 8).map((author) => (
-                    <li key={author.id} className="flex min-w-0 items-center gap-2">
-                      <Link href={`/profile/${encodeURIComponent(author.id)}`} className="flex min-w-0 flex-1 items-center gap-2">
-                        <ProfileAvatar src={author.avatarUrl} name={author.displayName} className="size-8" imageSizes="32px" />
-                        <span className="min-w-0 truncate text-xs font-semibold">{author.displayName}</span>
+                    <li key={author.id}>
+                      <Link href={`/profile/${encodeURIComponent(author.id)}`} className="following-link">
+                        <ProfileAvatar src={author.avatarUrl} name={author.displayName} className="size-9" imageSizes="36px" />
+                        <span>{author.displayName}</span>
                       </Link>
-                      <button type="button" onClick={() => void toggleAuthorMute(author.id)} disabled={saving} aria-label={`Mute updates from ${author.displayName}`} title="Mute author updates" className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50">
+                      <button type="button" onClick={() => void toggleAuthorMute(author.id)} disabled={saving} aria-label={`Mute updates from ${author.displayName}`} title="Mute author updates" className="following-mute">
                         <BellOff className="size-4" />
                       </button>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="mt-3 text-xs leading-5 text-muted-foreground">{followedAuthors.length ? 'All followed authors are muted.' : 'Authors you follow will appear here.'}</p>
+                <p className="mt-3 text-sm leading-6 text-muted-foreground">{followedAuthors.length ? 'All followed authors are muted.' : 'Authors you follow will appear here.'}</p>
               )}
               {mutedAuthorIds.size > 0 && (
                 <details className="mt-3 border-t border-border pt-3">
-                  <summary className="cursor-pointer text-xs font-bold text-accent">Muted authors · {mutedAuthorIds.size}</summary>
+                  <summary className="cursor-pointer text-sm font-bold text-accent">Muted authors · {mutedAuthorIds.size}</summary>
                   <ul className="mt-2 space-y-2">
                     {followedAuthors.filter((author) => mutedAuthorIds.has(author.id)).map((author) => (
                       <li key={author.id} className="flex items-center gap-2">
-                        <span className="min-w-0 flex-1 truncate text-xs">{author.displayName}</span>
-                        <button type="button" onClick={() => void toggleAuthorMute(author.id)} disabled={saving} className="min-h-8 rounded-full border border-border px-2 text-[10px] font-bold">Unmute</button>
+                        <span className="min-w-0 flex-1 truncate text-sm">{author.displayName}</span>
+                        <button type="button" onClick={() => void toggleAuthorMute(author.id)} disabled={saving} className="pill-btn">Unmute</button>
                       </li>
                     ))}
                   </ul>
@@ -1022,17 +1029,19 @@ export function UpdatesView() {
           </aside>
         </div>
       ) : (
-        <Panel className="max-w-4xl p-0">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4 sm:px-6">
+        <Panel className="updates-card activity-card">
+          <InabelDiamond className="corner-diamond" />
+          <div className="activity-head">
             <div>
-              <h2 className="font-serif text-xl font-bold">Activity on your work</h2>
-              <p className="mt-1 text-sm text-muted-foreground">Likes, comments, follows, mentions, moderation decisions and collaboration proposals.</p>
+              <h2>Activity on your work</h2>
+              <p>Likes, comments, follows, mentions, moderation decisions and collaboration proposals.</p>
             </div>
-            <button type="button" disabled={!unreadNotificationCount || saving} onClick={() => void markAllActivityRead()} className="min-h-10 rounded-full border border-border px-4 text-xs font-bold hover:bg-muted disabled:opacity-50">
+            <button type="button" disabled={!unreadNotificationCount || saving} onClick={() => void markAllActivityRead()} className="pill-btn">
+              <Check aria-hidden="true" />
               {saving ? 'Saving…' : 'Mark all read'}
             </button>
           </div>
-          <div className="flex flex-wrap gap-2 px-4 pt-3 sm:px-6" aria-label="Filter activity">
+          <div className="filter-chips" aria-label="Filter activity">
             {([
               ['all', 'All'],
               ['likes', 'Likes'],
@@ -1042,35 +1051,35 @@ export function UpdatesView() {
               ['mentions', 'Mentions'],
               ['moderation', 'Moderation'],
             ] as const).map(([value, label]) => (
-              <button key={value} type="button" aria-pressed={activityFilter === value} onClick={() => setActivityFilter(value)} className={`min-h-9 rounded-full border px-3 text-xs font-bold ${activityFilter === value ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-foreground hover:border-accent'}`}>
+              <button key={value} type="button" aria-pressed={activityFilter === value} onClick={() => setActivityFilter(value)} className="filter-chip">
                 {label}
               </button>
             ))}
           </div>
           {activityLoading ? (
-            <div className="space-y-3 p-4" aria-busy="true" aria-label="Loading activity">{[0, 1, 2].map((item) => <div key={item} className="h-16 animate-pulse rounded-xl bg-secondary/60" />)}</div>
+            <div className="space-y-3 pt-5" aria-busy="true" aria-label="Loading activity">{[0, 1, 2].map((item) => <div key={item} className="h-16 animate-pulse rounded-xl bg-secondary/60" />)}</div>
           ) : !isLoggedIn ? (
-            <div className="px-5 py-14 text-center">
-              <Bell className="mx-auto size-7 text-accent" />
-              <h3 className="mt-3 font-serif text-lg font-bold">Sign in to see your activity</h3>
-              <Link href="/login?next=%2Fupdates" className="mt-4 inline-flex min-h-10 items-center rounded-full bg-accent px-4 text-sm font-bold text-accent-foreground">Log in</Link>
+            <div className="updates-empty">
+              <span className="sun-circle"><Bell /></span>
+              <h3>Sign in to see your activity</h3>
+              <Link href="/login?next=%2Fupdates" className="pill-btn pill-btn-primary">Log in</Link>
             </div>
           ) : activityEntries.length ? (
-            <div className="px-4 pb-4 pt-3 sm:px-6">
+            <div>
               {groupedActivity.today.length > 0 && <ActivityGroup title="Today" entries={groupedActivity.today} notifications={notifications} followingIds={followingIds} onOpen={openEntry} onFollowBack={followBack} />}
               {groupedActivity.earlier.length > 0 && <ActivityGroup title="Earlier" entries={groupedActivity.earlier} notifications={notifications} followingIds={followingIds} onOpen={openEntry} onFollowBack={followBack} />}
               {hasMoreNotifications && (
-                <button type="button" onClick={() => void loadMoreNotifications()} disabled={loadingMore} className="mx-auto mt-4 flex min-h-10 items-center rounded-full border border-border px-4 text-xs font-bold hover:bg-muted disabled:opacity-50">
+                <button type="button" onClick={() => void loadMoreNotifications()} disabled={loadingMore} className="pill-btn mx-auto mt-4">
                   {loadingMore ? 'Loading…' : 'Load earlier'}
                 </button>
               )}
             </div>
           ) : (
-            <div className="px-5 py-16 text-center">
-              <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-secondary text-accent"><Bell className="size-5" /></span>
-              <h3 className="mt-4 font-serif text-xl font-bold">No activity yet</h3>
-              <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted-foreground">Likes, comments, follows, mentions, and collaboration proposals will appear here.</p>
-              <Link href="/browse?tab=Authors" className="mt-4 inline-flex min-h-10 items-center rounded-full bg-accent px-4 text-sm font-bold text-accent-foreground">Find authors</Link>
+            <div className="updates-empty">
+              <span className="sun-circle"><Bell /></span>
+              <h3>No activity yet</h3>
+              <p>Likes, comments, follows, mentions, and collaboration proposals will appear here.</p>
+              <Link href="/browse?tab=Authors" className="pill-btn pill-btn-primary"><UsersRound aria-hidden="true" />Find authors</Link>
             </div>
           )}
         </Panel>
@@ -1082,33 +1091,33 @@ export function UpdatesView() {
 function AuthorUpdateCard({ update, onOpen }: { update: FollowedUpdate; onOpen: () => void }) {
   const Icon = update.kind === 'new-comics' ? Brush : update.kind === 'announcements' ? Megaphone : BookOpen
   return (
-    <li className={`rounded-2xl border border-border bg-card p-3 sm:p-4 ${update.seen ? '' : 'ring-1 ring-accent/10'}`}>
+    <li className={`updates-card author-update ${update.seen ? '' : 'author-update-new'}`}>
       <div className="flex items-start gap-2">
         {!update.seen && <span className="mt-2 size-2 shrink-0 rounded-full bg-accent" aria-label="Unread" />}
         <Link href={`/profile/${encodeURIComponent(update.authorId)}`} className="flex min-w-0 flex-1 items-center gap-2">
           <ProfileAvatar src={update.authorAvatarUrl} name={update.authorName} className="size-9" imageSizes="36px" />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-xs leading-5"><strong>{update.authorName}</strong> {update.kind === 'new-chapters' ? 'posted a new chapter' : update.kind === 'new-comics' ? 'published a new episode' : update.kind === 'new-stories' ? 'started a new story' : update.kind === 'announcements' ? 'shared an announcement' : 'finished their story'}</span>
-            <time className="block text-[10px] text-muted-foreground" dateTime={update.createdAt}>{timeAgo(update.createdAt)}</time>
+            <span className="block truncate text-[15px] leading-6"><strong>{update.authorName}</strong> {update.kind === 'new-chapters' ? 'posted a new chapter' : update.kind === 'new-comics' ? 'published a new episode' : update.kind === 'new-stories' ? 'started a new story' : update.kind === 'announcements' ? 'shared an announcement' : 'finished their story'}</span>
+            <time className="block text-xs text-[var(--sl-text-muted-2)]" dateTime={update.createdAt}>{timeAgo(update.createdAt)}</time>
           </span>
         </Link>
         {!update.seen && <Bell className="mt-1 size-4 shrink-0 text-accent" aria-label="New update" />}
       </div>
       {update.body ? (
-        <p className="mt-3 whitespace-pre-wrap break-words text-xs leading-5">{update.body}</p>
+        <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6">{update.body}</p>
       ) : (
-        <div className="mt-3 flex items-center gap-3 rounded-xl bg-secondary/60 p-2">
+        <div className="mt-3 flex items-center gap-3 rounded-xl bg-background p-2.5">
           <span className="relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-accent/15 text-accent">
             {update.coverImageUrl
               ? <Image src={update.coverImageUrl} alt="" fill sizes="56px" className="object-cover" unoptimized />
               : <Icon className="size-6" />}
           </span>
           <span className="min-w-0 flex-1">
-            <span className="inline-flex rounded-full bg-background px-2 py-1 text-[9px] font-bold">{updateTypeLabel(update.kind)}</span>
-            <span className="mt-1 block truncate text-xs font-bold">{update.title}{update.kind === 'new-chapters' ? ` · ${update.detail}` : ''}</span>
-            <span className="mt-1 block truncate text-[10px] text-muted-foreground">{update.kind === 'new-chapters' ? 'Opening lines of the chapter' : update.detail}</span>
+            <span className="inline-flex rounded-full bg-[var(--sl-sun-soft)] px-2.5 py-0.5 text-xs font-bold text-[var(--sl-sun-ink-strong)]">{updateTypeLabel(update.kind)}</span>
+            <span className="mt-1 block truncate text-sm font-bold">{update.title}{update.kind === 'new-chapters' ? ` · ${update.detail}` : ''}</span>
+            <span className="block truncate text-xs leading-5 text-muted-foreground">{update.kind === 'new-chapters' ? 'Opening lines of the chapter' : update.detail}</span>
           </span>
-          <Link href={updateHref(update)} onClick={onOpen} className="inline-flex min-h-9 shrink-0 items-center rounded-full bg-accent px-3 text-[10px] font-bold text-accent-foreground hover:brightness-95">
+          <Link href={updateHref(update)} onClick={onOpen} className="pill-btn pill-btn-primary">
             {update.kind === 'new-chapters' ? 'Read chapter' : update.kind === 'new-comics' ? 'Read episode' : update.kind === 'new-stories' ? 'Start reading' : 'Read from start'}
           </Link>
         </div>
@@ -1133,41 +1142,41 @@ function ActivityGroup({
   onFollowBack: (entry: ActivityEntry) => Promise<void>
 }) {
   return (
-    <section className="mb-4" aria-label={title}>
-      <h3 className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{title}</h3>
-      <ul className="divide-y divide-border">
+    <section className="mb-2" aria-label={title}>
+      <h3 className="line-label">{title}</h3>
+      <ul>
         {entries.map((entry) => {
           const actorNotification = notifications.find((notification) => notification.id === entry.notificationIds[0])
           const snippet = entry.commentContent || entry.postContent
           return (
-            <li key={entry.id} className={`flex min-h-16 items-center gap-3 px-2 py-3 sm:px-3 ${entry.unread ? 'bg-accent/5' : ''}`}>
+            <li key={entry.id} className={`activity-row ${entry.unread ? 'activity-row-new' : ''}`}>
               {entry.unread
-                ? <span className="size-2 shrink-0 rounded-full bg-accent" aria-label="Unread" />
-                : <span className="size-2 shrink-0" aria-hidden="true" />}
-              <button type="button" onClick={() => void onOpen(entry)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                ? <span className="activity-dot" aria-label="Unread" />
+                : <span className="activity-dot activity-dot-read" aria-hidden="true" />}
+              <button type="button" onClick={() => void onOpen(entry)} className="activity-main">
                 {entry.kind === 'moderation_outcome' ? (
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary text-accent">{activityIcon(entry.kind)}</span>
+                  <span className="activity-icon">{activityIcon(entry.kind)}</span>
                 ) : entry.kind === 'post_like' && entry.actorNames.length > 1 ? (
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary text-accent"><Heart className="size-4" /></span>
+                  <span className="activity-icon"><Heart className="size-4" /></span>
                 ) : (
-                  <ProfileAvatar src={entry.actorAvatarUrl} name={entry.actorNames[0]} className="size-10" />
+                  <ProfileAvatar src={entry.actorAvatarUrl} name={entry.actorNames[0]} className="size-11" imageSizes="44px" />
                 )}
                 <span className="min-w-0 flex-1">
-                  <span className="block text-xs leading-5">
+                  <span className="activity-text">
                     {entry.kind === 'moderation_outcome' ? activityText(entry) : <><strong>{entry.actorNames[0]}</strong> {activityText(entry)}</>}
                   </span>
-                  {(snippet || entry.proposalTitle) && <span className="mt-0.5 block truncate text-[10px] text-muted-foreground">{entry.proposalTitle ?? snippet}</span>}
-                  <time className="block text-[10px] text-muted-foreground" dateTime={entry.created_at}>{timeAgo(entry.created_at)}</time>
+                  {(snippet || entry.proposalTitle) && <span className="activity-quote">{entry.proposalTitle ?? snippet}</span>}
+                  <time className="activity-time" dateTime={entry.created_at}>{timeAgo(entry.created_at)}</time>
                 </span>
               </button>
               {entry.kind === 'comment' && entry.post_id && (
-                <button type="button" onClick={() => void onOpen(entry)} className="min-h-9 shrink-0 rounded-full border border-border px-3 text-[10px] font-bold hover:border-accent">Reply</button>
+                <button type="button" onClick={() => void onOpen(entry)} className="pill-btn activity-action"><CornerUpLeft aria-hidden="true" />Reply</button>
               )}
               {entry.kind === 'follow' && !followingIds.has(entry.actorIds[0]) && (
-                <button type="button" onClick={() => void onFollowBack(entry)} className="min-h-9 shrink-0 rounded-full border border-border px-3 text-[10px] font-bold hover:border-accent">Follow back</button>
+                <button type="button" onClick={() => void onFollowBack(entry)} className="pill-btn activity-action"><UserPlus aria-hidden="true" />Follow back</button>
               )}
               {(entry.kind === 'mention' || entry.kind === 'collaboration_proposal' || entry.kind === 'comment_reply' || entry.kind === 'chapter_comment' || entry.kind === 'chapter_comment_reply' || entry.kind === 'work_comment' || entry.kind === 'work_comment_reply') && (
-                <button type="button" onClick={() => void onOpen(entry)} className="min-h-9 shrink-0 rounded-full border border-border px-3 text-[10px] font-bold hover:border-accent">View</button>
+                <button type="button" onClick={() => void onOpen(entry)} className="pill-btn activity-action"><Eye aria-hidden="true" />View</button>
               )}
               {actorNotification?.actorUsername && <span className="sr-only">@{actorNotification.actorUsername}</span>}
             </li>

@@ -2,10 +2,13 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import Link from 'next/link'
-import { BookMarked, Inbox, MessageCircle, Search, Sparkles, Users } from 'lucide-react'
+import { ArrowRight, BookMarked, Inbox, Lock, MessageCircle, Search, Sparkles, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { InabelPattern } from '@/components/shared/inabel-pattern'
 import { Panel } from '@/components/shared/panel'
 import { ProfileAvatar } from '@/components/shared/profile-avatar'
+import { SunOrMoon } from '@/components/shared/sun-or-moon'
+import { SunRays } from '@/components/shared/sun-rays'
 import { getSupabaseClient } from '@/lib/supabase'
 import { useAppState } from '@/lib/app-state'
 import type { Badge } from '@/lib/types'
@@ -323,145 +326,160 @@ export function CollaborateView({
   }
 
   return (
-    <div className="flex flex-col gap-8">
-      <header>
-        <span className="eyebrow">Hanap ka-creative mo</span>
-        <h1 className="mt-3 max-w-3xl font-serif text-5xl font-bold leading-[0.94] text-balance md:text-[4.15rem]">
-          May mabubuo kapag nagsama-sama.
-        </h1>
-        <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">
-          Makipag-ugnayan sa mga creator na bukas makipagtulungan, o mag-post ng proyektong kailangan ng ka-partner.
-        </p>
-      </header>
+    <div className="sl-page flex w-full flex-col gap-6">
+      <section className="sl-hero studio-hero collab-hero">
+        <InabelPattern id="collab-hero-inabel" className="sl-hero-pattern" />
+        <SunRays className="collab-sun" />
+        <header>
+          <span className="home-eyebrow">
+            <SunOrMoon />
+            Hanap ka-creative mo
+          </span>
+          <h1 className="font-serif">
+            May mabubuo kapag nagsama-sama.
+          </h1>
+          <p>
+            Makipag-ugnayan sa mga creator na bukas makipagtulungan, o mag-post ng proyektong kailangan ng ka-partner.
+          </p>
+        </header>
 
-      <nav className="flex flex-wrap gap-2 border-b border-border" aria-label="Collaboration sections">
-        {([
-          ['find', 'Find collaborators'],
-          ['active', 'Active'],
-          ['pending', 'Pending'],
-          ['past', 'Past'],
-        ] as const).map(([value, label]) => (
-          <button
-            key={value}
-            type="button"
-            onClick={() => setTab(value)}
-            aria-current={tab === value ? 'page' : undefined}
-            className={`rounded-t-lg px-4 py-3 text-sm font-bold transition-colors ${tab === value ? 'border-b-2 border-accent text-accent' : 'text-muted-foreground hover:text-foreground'}`}
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
+        <nav className="sl-tabs studio-tabs collab-tabs" aria-label="Collaboration sections">
+          {([
+            ['find', 'Find collaborators'],
+            ['active', 'Active'],
+            ['pending', 'Pending'],
+            ['past', 'Past'],
+          ] as const).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setTab(value)}
+              aria-current={tab === value ? 'page' : undefined}
+              className="sl-tab"
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+      </section>
 
       {!canFind ? (
-        <Panel className="flex flex-col items-center p-8 text-center">
+        <Panel className="studio-card flex flex-col items-center text-center">
           <Users className="size-10 text-accent" />
           <h2 className="mt-4 font-serif text-2xl font-bold">Kailangan ng creator role para makipag-collab.</h2>
           <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">
             Idagdag ang Writer o Alagad ng sining role para maghanap ng ka-partner, magpadala ng request, at gumawa sa iisang workspace.
           </p>
-          <Button onClick={onUpgrade} className="mt-6 rounded-lg bg-accent text-accent-foreground">
+          <Button onClick={onUpgrade} className="studio-btn studio-btn-primary mt-6">
             I-unlock ang creator tools
           </Button>
         </Panel>
       ) : tab === 'find' ? (
-        <div className="grid gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,0.8fr)]">
-          <section className="space-y-4" aria-label="Find collaborators">
-            <div className="flex flex-wrap gap-2">
-              {([
-                ['artist', 'Hanap alagad ng sining'],
-                ['writer', 'Hanap writer'],
-              ] as const).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => setKind(value)}
-                  aria-pressed={kind === value}
-                  className={`rounded-full px-4 py-2 text-xs font-bold ${kind === value ? 'bg-primary text-primary-foreground' : 'border border-border bg-card text-foreground'}`}
-                >
-                  {label}
-                </button>
-              ))}
+        <div className="collab-layout">
+          <section className="min-w-0 space-y-4" aria-label="Find collaborators">
+            <div className="collab-toolbar">
+              <div className="collab-kinds" role="radiogroup" aria-label="Hinahanap na role">
+                {([
+                  ['artist', 'Hanap alagad ng sining'],
+                  ['writer', 'Hanap writer'],
+                ] as const).map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setKind(value)}
+                    role="radio"
+                    aria-checked={kind === value}
+                    className="collab-kind"
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              <label className="studio-search collab-search">
+                <Search aria-hidden="true" />
+                <span className="sr-only">Maghanap ng collaborator</span>
+                <input
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder={`Pangalan, style, genre, wika...`}
+                />
+              </label>
+
+              <label className="collab-check">
+                <input
+                  type="checkbox"
+                  checked={portfolioOnly}
+                  onChange={(event) => setPortfolioOnly(event.target.checked)}
+                />
+                May portfolio link
+              </label>
             </div>
-
-            <label className="flex items-center gap-3 rounded-full border border-input bg-card/80 px-4 py-3 shadow-sm">
-              <Search className="size-4 shrink-0 text-muted-foreground" />
-              <span className="sr-only">Maghanap ng collaborator</span>
-              <input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={`Pangalan, style, genre, wika...`}
-                className="w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground/80 outline-none"
-              />
-            </label>
-
-            <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border border-border bg-card px-3 text-xs font-medium text-muted-foreground">
-              <input
-                type="checkbox"
-                checked={portfolioOnly}
-                onChange={(event) => setPortfolioOnly(event.target.checked)}
-                className="accent-accent"
-              />
-              May portfolio link
-            </label>
 
             {error && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
             {loading ? (
-              <div className="grid gap-4 md:grid-cols-2" aria-busy="true" aria-label="Loading collaborators">
+              <div className="collab-grid" aria-busy="true" aria-label="Loading collaborators">
                 {[0, 1, 2, 3].map((item) => <div key={item} className="h-52 animate-pulse rounded-[1.25rem] bg-secondary/60" />)}
               </div>
             ) : visibleProfiles.length ? (
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="collab-grid">
                 {visibleProfiles.map((profile) => (
-                  <article key={profile.id} className="flex h-full flex-col rounded-[1.25rem] border border-border bg-card p-4 shadow-[0_2px_0_rgba(78,47,36,0.06)]">
-                    <div className="flex items-start gap-3">
-                      <ProfileAvatar src={profile.avatarUrl} name={profile.name} className="size-11" imageSizes="44px" />
+                  <article key={profile.id} className="collab-card">
+                    <div className="flex items-center gap-3.5">
+                      <ProfileAvatar src={profile.avatarUrl} name={profile.name} className="collab-avatar" imageSizes="52px" />
                       <div className="min-w-0 flex-1">
-                        <h2 className="truncate text-sm font-bold text-foreground">{profile.name}</h2>
-                        <p className="text-xs text-muted-foreground">@{profile.username}</p>
-                        <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.08em] text-accent">
-                          {profile.kind === 'artist' ? 'Alagad ng sining' : 'Writer'}
-                          {profile.openForCollaboration ? ' · Open' : ' · Not open yet'}
-                        </p>
+                        <h2 className="collab-name">{profile.name}</h2>
+                        <p className="collab-handle">@{profile.username}</p>
                       </div>
                     </div>
 
-                    {profile.bio && <p className="mt-3 line-clamp-3 text-xs leading-5 text-muted-foreground">{profile.bio}</p>}
+                    <p className="collab-pills">
+                      <span className="collab-pill collab-pill-role">
+                        {profile.kind === 'artist' ? 'Alagad ng sining' : 'Writer'}
+                      </span>
+                      <span className="sr-only">{' · '}</span>
+                      <span className="collab-pill">
+                        {profile.openForCollaboration ? 'Open' : 'Not open yet'}
+                      </span>
+                    </p>
+
+                    {profile.bio && <p className="collab-text line-clamp-3">{profile.bio}</p>}
 
                     {profile.portfolioUrl && (
                       <a
                         href={profile.portfolioUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="mt-2 inline-flex min-h-8 items-center text-xs font-bold text-accent underline underline-offset-4"
+                        className="collab-link"
                       >
                         Tingnan ang portfolio
                       </a>
                     )}
 
-                    <div className="mt-3 flex flex-wrap gap-1.5">
+                    <div className="collab-pills">
                       {[...profile.collaborationRoles, ...profile.genres, ...profile.languages].slice(0, 6).map((tag) => (
-                        <span key={tag} className="rounded-full border border-border bg-background px-2 py-1 text-[10px] font-medium text-muted-foreground">
+                        <span key={tag} className="collab-tag">
                           {tag}
                         </span>
                       ))}
                     </div>
 
-                    <div className="mt-auto grid grid-cols-2 gap-2 pt-4">
+                    <div className="collab-actions">
                       {profile.openForCollaboration ? (
-                        <Button onClick={() => openDialog({ kind: 'invite', profile })} className="col-span-2 w-full rounded-full bg-accent text-xs font-bold text-accent-foreground">
+                        <Button onClick={() => openDialog({ kind: 'invite', profile })} className="studio-btn studio-btn-primary">
                           Propose collaboration
                         </Button>
                       ) : (
-                        <span className="col-span-2 flex min-h-8 items-center justify-center rounded-full border border-border px-3 text-center text-[11px] font-semibold text-muted-foreground">
+                        <span className="collab-closed">
+                          <Lock aria-hidden="true" />
                           Not accepting proposals
                         </span>
                       )}
-                      <Link href={`/messages?user=${encodeURIComponent(profile.id)}`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-border bg-background px-3 text-xs font-bold transition-colors hover:bg-muted">
-                        <MessageCircle aria-hidden="true" className="size-4" />
+                      <Link href={`/messages?user=${encodeURIComponent(profile.id)}`} className="studio-btn studio-btn-outline">
+                        <MessageCircle aria-hidden="true" />
                         Message
                       </Link>
-                      <Link href={`/profile/${profile.id}`} className="inline-flex min-h-11 items-center justify-center rounded-full border border-border bg-background px-3 text-xs font-bold transition-colors hover:bg-muted">
+                      <Link href={`/profile/${profile.id}`} className="studio-btn studio-btn-soft">
                         View profile
                       </Link>
                     </div>
@@ -469,7 +487,7 @@ export function CollaborateView({
                 ))}
               </div>
             ) : (
-              <div className="rounded-[1.25rem] border border-dashed border-border bg-card/60 p-8 text-center">
+              <div className="collab-empty">
                 <Users className="mx-auto size-8 text-muted-foreground" />
                 <p className="mt-3 text-sm font-semibold text-foreground">
                   {query || portfolioOnly
@@ -485,20 +503,22 @@ export function CollaborateView({
             )}
           </section>
 
-          <aside className="space-y-4">
-            <div className="rounded-[1.35rem] border border-border bg-card p-5 shadow-[0_3px_0_rgba(89,59,40,0.08)]">
-              <h2 className="font-serif text-[2rem] leading-none text-foreground">May proyektong kailangan ng ka-partner?</h2>
-              <p className="mt-3 text-sm leading-6 text-muted-foreground">
+          <aside className="collab-side">
+            <div className="studio-collab collab-post">
+              <InabelPattern id="collab-post-inabel" className="studio-collab-pattern" />
+              <h2 className="font-serif">May proyektong kailangan ng ka-partner?</h2>
+              <p>
                 Mag-post ng request para makita ng ibang creator at makatanggap ng proposals.
               </p>
-              <Button onClick={() => openDialog({ kind: 'listing' })} className="mt-5 w-full rounded-full bg-primary text-sm font-bold text-primary-foreground hover:brightness-95">
+              <Button onClick={() => openDialog({ kind: 'listing' })} className="sl-btn sl-btn-cream">
                 Mag-post ng request
+                <ArrowRight aria-hidden="true" />
               </Button>
             </div>
 
-            <div className="rounded-[1.35rem] border border-border bg-card p-5 shadow-[0_2px_0_rgba(89,59,40,0.04)]">
-              <h2 className="font-serif text-[1.75rem] leading-none text-foreground">Open requests</h2>
-              <p className="mt-2 text-xs leading-5 text-muted-foreground">Mga proyektong naghahanap ng Writer o Alagad ng sining.</p>
+            <div className="collab-card collab-side-card">
+              <h2 className="collab-side-title font-serif">Open requests</h2>
+              <p className="collab-text mt-1.5">Mga proyektong naghahanap ng Writer o Alagad ng sining.</p>
               {loading ? (
                 <div className="mt-4 h-20 animate-pulse rounded-xl bg-secondary/60" />
               ) : requests.length ? (
@@ -507,10 +527,10 @@ export function CollaborateView({
                     const owner = requestPeople.get(listing.requester_id)
                     const ownListing = listing.requester_id === currentUserId
                     return (
-                      <li key={listing.id} className="rounded-xl border border-border bg-background p-3">
-                        <p className="font-bold text-sm text-foreground">{listing.title}</p>
-                        <p className="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground">{listing.description}</p>
-                        <p className="mt-2 text-[10px] font-semibold text-accent">
+                      <li key={listing.id} className="collab-listing">
+                        <p className="font-bold text-foreground">{listing.title}</p>
+                        <p className="collab-text mt-1 line-clamp-2">{listing.description}</p>
+                        <p className="collab-label mt-2">
                           {listing.collaboration_role === 'artist' ? 'Artist wanted' : 'Writer wanted'}
                           {owner ? ` · @${owner.username}` : ''}
                         </p>
@@ -520,7 +540,7 @@ export function CollaborateView({
                             size="sm"
                             disabled={actionId === listing.id}
                             onClick={() => void updateStatus(listing, 'closed')}
-                            className="mt-2 rounded-full"
+                            className="studio-btn studio-btn-outline mt-2.5"
                           >
                             Isara ang request
                           </Button>
@@ -529,7 +549,7 @@ export function CollaborateView({
                             size="sm"
                             disabled={listing.collaboration_role !== role || !creator}
                             onClick={() => openDialog({ kind: 'apply', listing })}
-                            className="mt-2 rounded-full bg-accent text-accent-foreground"
+                            className="studio-btn studio-btn-primary mt-2.5"
                           >
                             {listing.collaboration_role === role ? 'Mag-propose' : `Para sa ${listing.collaboration_role === 'artist' ? 'artist' : 'writer'}`}
                           </Button>
@@ -539,25 +559,27 @@ export function CollaborateView({
                   })}
                 </ul>
               ) : (
-                <p className="mt-4 rounded-xl border border-dashed border-border p-4 text-xs leading-5 text-muted-foreground">
+                <p className="collab-note">
                   Wala pang bukas na request. Maaari kang mag-post ng project brief.
                 </p>
               )}
             </div>
 
-            <div className="rounded-[1.35rem] border border-border bg-card p-5">
-              <h2 className="font-serif text-[1.75rem] leading-none text-foreground">Paano ito gumagana</h2>
-              <ol className="mt-4 space-y-4">
+            <div className="collab-card collab-side-card">
+              <h2 className="collab-side-title font-serif">Paano ito gumagana</h2>
+              <ol className="mt-4">
                 {[
                   ['Mag-propose', 'Ibahagi ang project at ang ambag na hinahanap mo.'],
                   ['Magkasundo', 'Tanggapin o tanggihan ang proposal; malinaw na pag-usapan ang detalye.'],
                   ['Gumawa nang magkasama', 'Accepted collaborations mapupunta sa Active; tapos na sa Past.'],
                 ].map(([step, text], index) => (
-                  <li key={step} className="flex gap-3">
-                    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-[10px] font-bold text-accent-foreground">{index + 1}</span>
+                  <li key={step} className="collab-step">
+                    <span className="collab-step-number">
+                      <span>{index + 1}</span>
+                    </span>
                     <span>
-                      <span className="block text-sm font-bold text-foreground">{step}</span>
-                      <span className="mt-1 block text-xs leading-5 text-muted-foreground">{text}</span>
+                      <span className="collab-step-title">{step}</span>
+                      <span className="collab-text mt-1 block">{text}</span>
                     </span>
                   </li>
                 ))}
@@ -578,45 +600,45 @@ export function CollaborateView({
                 const otherPerson = otherId ? requestPeople.get(otherId) : undefined
                 const isListing = request.kind === 'listing'
                 return (
-                  <article key={request.id} className="rounded-[1.25rem] border border-border bg-card p-5">
+                  <article key={request.id} className="collab-card">
                     <div className="flex flex-wrap items-start justify-between gap-4">
                       <div className="min-w-0">
-                        <p className="text-xs font-bold uppercase tracking-[0.08em] text-accent">
+                        <p className="collab-label uppercase tracking-[0.08em]">
                           {isListing ? 'Request' : incoming ? 'Received proposal' : 'Sent proposal'}
                           {' · '}
                           {request.status}
                         </p>
                         <h2 className="mt-1 font-serif text-xl font-bold">{request.title}</h2>
-                        <p className="mt-1 text-xs text-muted-foreground">
+                        <p className="mt-1 text-[13px] text-muted-foreground">
                           {request.collaboration_role === 'artist' ? 'Alagad ng sining' : 'Writer'}
                           {otherPerson ? ` · ${incoming ? 'Mula kay' : 'Kasama si'} ${otherPerson.name} (@${otherPerson.username})` : ''}
                         </p>
                         <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-foreground/85">{request.description}</p>
                       </div>
                       {!isListing && otherId && (
-                        <Link href={`/messages?user=${encodeURIComponent(otherId)}`} className="inline-flex min-h-9 items-center justify-center rounded-full border border-border bg-background px-4 text-sm font-bold transition-colors hover:bg-muted">
+                        <Link href={`/messages?user=${encodeURIComponent(otherId)}`} className="studio-btn studio-btn-outline">
                           Buksan ang messages
                         </Link>
                       )}
                     </div>
-                    <div className="mt-4 flex flex-wrap gap-2">
+                    <div className="flex flex-wrap gap-2">
                       {tab === 'pending' && incoming && (
                         <>
-                          <Button disabled={actionId === request.id} onClick={() => void updateStatus(request, 'accepted')} className="rounded-full bg-accent text-accent-foreground">
+                          <Button disabled={actionId === request.id} onClick={() => void updateStatus(request, 'accepted')} className="studio-btn studio-btn-primary">
                             Tanggapin
                           </Button>
-                          <Button disabled={actionId === request.id} variant="outline" onClick={() => void updateStatus(request, 'declined')} className="rounded-full">
+                          <Button disabled={actionId === request.id} variant="outline" onClick={() => void updateStatus(request, 'declined')} className="studio-btn studio-btn-outline">
                             Tanggihan
                           </Button>
                         </>
                       )}
                       {tab === 'pending' && !incoming && !isListing && (
-                        <Button disabled={actionId === request.id} variant="outline" onClick={() => void cancelRequest(request)} className="rounded-full">
+                        <Button disabled={actionId === request.id} variant="outline" onClick={() => void cancelRequest(request)} className="studio-btn studio-btn-outline">
                           Kanselahin
                         </Button>
                       )}
                       {tab === 'active' && (
-                        <Button disabled={actionId === request.id} variant="outline" onClick={() => void updateStatus(request, 'completed')} className="rounded-full">
+                        <Button disabled={actionId === request.id} variant="outline" onClick={() => void updateStatus(request, 'completed')} className="studio-btn studio-btn-outline">
                           Markahang tapos na
                         </Button>
                       )}
@@ -632,20 +654,20 @@ export function CollaborateView({
               })}
             </div>
           ) : (
-            <div className="rounded-[1.25rem] border border-dashed border-border bg-card/60 p-8 text-center">
+            <div className="collab-empty">
               {tab === 'active' ? <Sparkles className="mx-auto size-8 text-muted-foreground" /> : tab === 'pending' ? <Inbox className="mx-auto size-8 text-muted-foreground" /> : <BookMarked className="mx-auto size-8 text-muted-foreground" />}
               <h2 className="mt-3 font-serif text-xl font-bold">
                 {tab === 'active' ? 'Wala pang active collaboration' : tab === 'pending' ? 'Wala pang pending proposal' : 'Wala pang collaboration history'}
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">Kapag may request o proposal, lalabas ito rito.</p>
-              {tab !== 'past' && <Button variant="outline" onClick={() => setTab('find')} className="mt-4 rounded-full">Maghanap ng ka-collab</Button>}
+              {tab !== 'past' && <Button variant="outline" onClick={() => setTab('find')} className="studio-btn studio-btn-outline mt-4">Maghanap ng ka-collab</Button>}
             </div>
           )}
         </section>
       )}
 
       {dialog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-primary/50 p-4" onMouseDown={(event) => {
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--sl-modal-scrim)] p-4" onMouseDown={(event) => {
           if (event.target === event.currentTarget && !saving) resetDialog()
         }}>
           <section role="dialog" aria-modal="true" aria-labelledby="collaboration-form-title" className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-border bg-card p-5 shadow-2xl sm:p-6">

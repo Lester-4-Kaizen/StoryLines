@@ -15,8 +15,8 @@ export function WorkMoodSelector({
 
   return (
     <fieldset>
-      <legend className="text-sm font-bold">Mood <span className="font-normal text-muted-foreground">(choose up to 3)</span></legend>
-      <div className="mt-2 flex flex-wrap gap-2">
+      <legend className="flow-label">Mood <span className="flow-optional">(choose up to 3)</span></legend>
+      <div className="flow-chips">
         {WORK_MOODS.map((mood) => {
           const active = selected.includes(mood)
           const atLimit = selected.length >= 3 && !active
@@ -27,16 +27,14 @@ export function WorkMoodSelector({
               aria-pressed={active}
               disabled={atLimit}
               onClick={() => toggleMood(mood)}
-              className={`min-h-10 rounded-full border px-3 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50 ${
-                active ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:border-accent'
-              }`}
+              className="sl-chip sl-chip-accent"
             >
               {mood}
             </button>
           )
         })}
       </div>
-      {selected.length >= 3 && <p className="mt-2 text-xs text-muted-foreground">Hanggang tatlong mood lang ang puwedeng piliin.</p>}
+      {selected.length >= 3 && <p className="flow-hint mt-2">Hanggang tatlong mood lang ang puwedeng piliin.</p>}
     </fieldset>
   )
 }

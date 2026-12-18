@@ -4,12 +4,25 @@ import Image from 'next/image'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Bookmark, ChevronLeft, ChevronRight, Eye, Heart, LoaderCircle, MessageCircle, MoreHorizontal } from 'lucide-react'
+import { Bookmark, BookOpen, ChevronLeft, ChevronRight, Eye, Heart, LoaderCircle, MessageCircle, MoreHorizontal } from 'lucide-react'
 import { Panel } from '@/components/shared/panel'
 import { ChapterDiscussionPanel } from '@/components/shared/chapter-discussion-panel'
+import { ChapterListButton } from '@/components/shared/chapter-list-button'
 import { ContentReportMenuItem } from '@/components/shared/content-report-menu-item'
+import { ProfileAvatar } from '@/components/shared/profile-avatar'
+import { InabelPattern } from '@/components/shared/inabel-pattern'
+import { SunOrMoon } from '@/components/shared/sun-or-moon'
+import { TitleCover } from '@/components/shared/title-cover'
 import { getSupabaseClient } from '@/lib/supabase'
 import type { ReaderPageData } from '@/lib/reader-data'
+
+// Where the open chapter starts on the page, and how far it scrolls
+function measureChapter() {
+  const article = document.getElementById('reader-panel-read')
+  if (!article) return null
+  const { top, height } = article.getBoundingClientRect()
+  return { top: top + window.scrollY, length: Math.max(0, height - window.innerHeight) }
+}
 
 export function ReaderView({
   data,
@@ -33,7 +46,13 @@ export function ReaderView({
   const [message, setMessage] = useState<string | null>(data.error)
   const [progressError, setProgressError] = useState<string | null>(data.chapterProgressError)
   const [chapterProgress, setChapterProgress] = useState(data.chapterProgress)
-  const [savedScrollProgress, setSavedScrollProgress] = useState(data.savedScrollProgress)
+  // A ref, so saving the position never scrolls the page back while someone is reading
+  const savedScrollProgress = useRef(data.savedScrollProgress)
+  // Furthest point read in each chapter during this visit, from 0 (start) to 1 (end)
+  const furthestRead = useRef<Record<string, number>>({})
+  const [canContinueReading, setCanContinueReading] = useState(false)
+  // Filled in directly while scrolling, so the page does not re-render
+  const progressBar = useRef<HTMLSpanElement>(null)
   const [selectedDiscussion, setSelectedDiscussion] = useState<{ index: number; text: string } | null>(null)
   const [paragraphCommentCounts, setParagraphCommentCounts] = useState<Record<number, number>>({})
   const [paragraphCommentCountsChapterId, setParagraphCommentCountsChapterId] = useState<string | null>(null)
@@ -53,7 +72,7 @@ export function ReaderView({
     setMessage(data.error)
     setChapterProgress(data.chapterProgress)
     setProgressError(data.chapterProgressError)
-    setSavedScrollProgress(data.savedScrollProgress)
+    savedScrollProgress.current = data.savedScrollProgress
     setSelectedDiscussion(null)
   }, [data.isSaved, data.likedByMe, data.likeCount, data.viewCount, data.engagementError, data.error, data.chapterProgress, data.chapterProgressError, data.savedScrollProgress])
 
@@ -69,11 +88,37 @@ export function ReaderView({
     let frame = window.requestAnimationFrame(() => {
       frame = window.requestAnimationFrame(() => {
         const scrollableHeight = document.documentElement.scrollHeight - window.innerHeight
-        window.scrollTo({ top: scrollableHeight * savedScrollProgress, behavior: 'instant' })
+        window.scrollTo({ top: scrollableHeight * savedScrollProgress.current, behavior: 'instant' })
       })
     })
     return () => window.cancelAnimationFrame(frame)
-  }, [data.currentChapter?.id, savedScrollProgress, storyTab])
+  }, [data.currentChapter?.id, storyTab])
+
+  useEffect(() => {
+    const chapterId = data.currentChapter?.id
+    if (!chapterId || storyTab !== 'read') return
+    const trackFurthestRead = () => {
+      const chapter = measureChapter()
+      if (!chapter) return
+      const position = chapter.length > 0
+        ? Math.min(1, Math.max(0, (window.scrollY - chapter.top) / chapter.length))
+        : 0
+      if (progressBar.current) {
+        progressBar.current.style.transform = `scaleX(${chapter.length > 0 ? position : 1})`
+      }
+      const furthest = Math.max(furthestRead.current[chapterId] ?? 0, position)
+      furthestRead.current[chapterId] = furthest
+      // Offer the way back only when it is more than half a screen away
+      setCanContinueReading((furthest - position) * chapter.length > window.innerHeight / 2)
+    }
+    trackFurthestRead()
+    window.addEventListener('scroll', trackFurthestRead, { passive: true })
+    window.addEventListener('resize', trackFurthestRead)
+    return () => {
+      window.removeEventListener('scroll', trackFurthestRead)
+      window.removeEventListener('resize', trackFurthestRead)
+    }
+  }, [data.currentChapter?.id, storyTab])
 
   useEffect(() => () => {
     if (discussionPressTimer.current !== null) {
@@ -201,7 +246,7 @@ export function ReaderView({
               .maybeSingle()
             if (error) throw error
             if (!saved) return
-            setSavedScrollProgress(position)
+            savedScrollProgress.current = position
             setProgressError(null)
           } catch {
             setProgressError('Could not save your reading position. Check your connection and try again.')
@@ -279,7 +324,7 @@ export function ReaderView({
 
   if (!data.work) {
     return (
-      <div role="alert">
+      <div role="alert" className="sl-page">
         <Panel className="mx-auto max-w-3xl p-6">
           <h1 className="font-serif text-2xl font-bold">Hindi maipakita ang gawa</h1>
           <p className="mt-2 text-sm text-muted-foreground">{message ?? 'Hindi makita ang nailathalang gawa na ito.'}</p>
@@ -336,87 +381,106 @@ export function ReaderView({
     }, 550)
   }
   const isWorkOverview = storyTab !== 'read'
+  const chooseChapter = () => {
+    if (storyTab !== 'contents') {
+      setStoryTab('contents')
+      return
+    }
+    // The list is already open, so bring it into view
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    document.getElementById('reader-panel-contents')?.scrollIntoView({ behavior: reduceMotion ? 'instant' : 'smooth' })
+  }
 
   return (
-    <div className={`mx-auto flex w-full flex-col gap-5 ${isWorkOverview ? 'max-w-7xl' : 'max-w-4xl'}`}>
-      <Link href="/browse" className="inline-flex min-h-11 w-fit items-center gap-1 rounded-lg pr-3 text-sm font-bold text-muted-foreground hover:text-accent">
-        <ChevronLeft className="size-4" aria-hidden="true" />
+    <div className={`sl-page reader-page ${isWorkOverview ? '' : 'reader-page-chapter'}`}>
+      <Link href="/browse" className="reader-back">
+        <ChevronLeft aria-hidden="true" />
         Browse
       </Link>
 
-      <Panel className="p-4 sm:p-6">
-        <div className={isWorkOverview ? 'grid gap-6 lg:grid-cols-[minmax(15rem,19rem)_minmax(0,1fr)] lg:gap-8' : ''}>
-          {isWorkOverview && (
-            <aside className="space-y-4 lg:self-start">
-              <div className="relative mx-auto aspect-3/4 w-full max-w-sm overflow-hidden rounded-xl bg-secondary lg:max-w-none">
+      {!isWorkOverview && data.currentChapter && (
+        <div className="reader-topbar">
+          <button type="button" onClick={() => setStoryTab('contents')} className="reader-topbar-back">
+            <ChevronLeft aria-hidden="true" />
+            Back to chapters
+          </button>
+          <span className="reader-topbar-title">
+            {data.work.title} · Chapter {chapterIndex + 1} of {data.chapters.length}
+          </span>
+          <span className="reader-topbar-progress" aria-hidden="true">
+            <span ref={progressBar} />
+          </span>
+        </div>
+      )}
+
+      <div className={`reader-card ${isWorkOverview ? 'reader-head' : 'reader-bar'}`}>
+        {isWorkOverview && (
+          <div className="reader-head-pattern" aria-hidden="true">
+            <InabelPattern id="reader-inabel" className="size-full" />
+          </div>
+        )}
+        <div className="reader-head-body">
+          {isWorkOverview ? (
+            <aside className="reader-aside">
+              <div className="reader-cover">
                 {data.work.coverImageUrl
-                  ? <Image src={data.work.coverImageUrl} alt={`Cover for ${data.work.title}`} fill sizes="(max-width: 1024px) 100vw, 304px" className="object-cover" unoptimized />
-                  : <div className="flex size-full items-center justify-center p-5 text-center text-sm text-muted-foreground">{data.work.type === 'story' ? 'Story cover' : 'Comic cover'}</div>}
+                  ? <Image src={data.work.coverImageUrl} alt={`Cover for ${data.work.title}`} fill sizes="240px" className="object-cover" unoptimized />
+                  : <TitleCover title={data.work.title} authorName={data.work.authorName} />}
               </div>
-              <div className="rounded-xl border border-border bg-background/60 p-4">
-                <p className="eyebrow">{data.work.type === 'story' ? 'Story' : 'Comic'} details</p>
-                <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
-                  <div className="rounded-lg bg-secondary/70 p-3">
-                    <dt className="text-xs text-muted-foreground">Chapters</dt>
-                    <dd className="mt-1 font-bold">{data.chapters.length}</dd>
-                  </div>
-                  <div className="rounded-lg bg-secondary/70 p-3">
-                    <dt className="text-xs text-muted-foreground">Views</dt>
-                    <dd className="mt-1 font-bold">{viewCount.toLocaleString()}</dd>
-                  </div>
-                </dl>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <span className="rounded-full bg-secondary px-3 py-1.5 text-xs font-semibold">{data.work.status}</span>
-                  {data.work.genre && <span className="rounded-full bg-secondary px-3 py-1.5 text-xs font-semibold">{data.work.genre}</span>}
-                  {data.work.language && <span className="rounded-full bg-secondary px-3 py-1.5 text-xs font-semibold">{data.work.language}</span>}
+              <dl className="reader-stats">
+                <div>
+                  <dt>Chapters</dt>
+                  <dd className="font-serif">{data.chapters.length}</dd>
                 </div>
-              </div>
+                <div>
+                  <dt>Views</dt>
+                  <dd className="font-serif">{viewCount.toLocaleString()}</dd>
+                </div>
+                <div className="reader-stat-liked">
+                  <dt>Liked</dt>
+                  <dd className="font-serif">{likeCount.toLocaleString()}</dd>
+                </div>
+              </dl>
             </aside>
-          )}
-          <div className="min-w-0">
-          <div className="flex flex-col gap-5 border-b border-border pb-5 sm:flex-row">
-          {!isWorkOverview && (
-            <div className="relative aspect-3/4 w-full shrink-0 overflow-hidden rounded-xl bg-secondary sm:w-48">
+          ) : (
+            <div className="reader-cover">
               {data.work.coverImageUrl
-                ? <Image src={data.work.coverImageUrl} alt={`Cover for ${data.work.title}`} fill sizes="(max-width: 640px) 100vw, 192px" className="object-cover" unoptimized />
-                : <div className="flex size-full items-center justify-center p-5 text-center text-sm text-muted-foreground">{data.work.type === 'story' ? 'Story cover' : 'Comic cover'}</div>}
+                ? <Image src={data.work.coverImageUrl} alt={`Cover for ${data.work.title}`} fill sizes="64px" className="object-cover" unoptimized />
+                : <TitleCover title={data.work.title} authorName={data.work.authorName} />}
             </div>
           )}
-          <div className="flex min-w-0 flex-1 flex-col items-start">
-            <div className="flex w-full items-start justify-between gap-3">
-              <span className="eyebrow">{data.work.type === 'story' ? 'Story' : 'Comic'} · {data.work.status}</span>
-              {data.currentUserId !== data.work.authorId && (
-                <details className="group relative shrink-0">
-                  <summary className="inline-flex size-11 cursor-pointer list-none items-center justify-center rounded-full border border-border bg-background hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring" aria-label="Work actions">
-                    <MoreHorizontal className="size-5" />
-                  </summary>
-                  <div role="menu" aria-label="Work actions" className="absolute right-0 z-20 mt-1 min-w-48 rounded-xl border border-border bg-card p-1 shadow-lg">
-                    <ContentReportMenuItem
-                      targetType="work"
-                      targetId={data.work.id}
-                      reportedUserId={data.work.authorId}
-                      reportedName={data.work.authorName}
-                      reportedUsername={data.work.authorUsername}
-                      currentUserId={data.currentUserId}
-                      contentLabel={data.work.type === 'comic' ? 'comic' : 'story'}
-                    />
-                  </div>
-                </details>
-              )}
+          <div className="reader-info">
+            <div className="reader-intro">
+              <p className="reader-eyebrow">
+                <SunOrMoon />
+                {data.work.type === 'story' ? 'Story' : 'Comic'} · {data.work.status}
+              </p>
+              <h1 className="reader-title font-serif">{data.work.title}</h1>
+              <div className="reader-byline">
+                {isWorkOverview && (
+                  <ProfileAvatar src={data.work.authorAvatarUrl} name={data.work.authorName} className="reader-author-avatar" imageSizes="32px" />
+                )}
+                <Link href={`/profile/${encodeURIComponent(data.work.authorId)}`}>
+                  by {data.work.authorName}{data.work.authorUsername ? ` · @${data.work.authorUsername}` : ''}
+                </Link>
+                {!isWorkOverview && <p>{[data.work.genre, data.work.language].filter(Boolean).join(' · ')}</p>}
+              </div>
             </div>
-            <h1 className="mt-2 wrap-break-word font-serif text-3xl font-bold sm:text-4xl">{data.work.title}</h1>
-            <Link href={`/profile/${encodeURIComponent(data.work.authorId)}`} className="mt-2 min-h-11 text-sm font-semibold text-accent hover:underline">
-              by {data.work.authorName}{data.work.authorUsername ? ` · @${data.work.authorUsername}` : ''}
-            </Link>
-            <p className="mt-1 text-sm text-muted-foreground">{[data.work.genre, data.work.language].filter(Boolean).join(' · ')}</p>
-            <div className="mt-auto flex flex-wrap items-center gap-2">
+            {isWorkOverview && (
+              <div className="reader-pills">
+                {data.work.genre && <span className="reader-pill reader-pill-genre">{data.work.genre}</span>}
+                {data.work.language && <span className="reader-pill reader-pill-language">{data.work.language}</span>}
+                <span className="reader-pill reader-pill-status">{data.work.status}</span>
+              </div>
+            )}
+            <div className="reader-actions">
               <button
                 type="button"
                 onClick={() => void toggleLike()}
                 disabled={liking || data.currentUserId === data.work.authorId}
                 aria-pressed={liked}
                 title={data.currentUserId === data.work.authorId ? 'Creators cannot like their own work' : undefined}
-                className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-bold disabled:opacity-60 ${liked ? 'border-destructive/50 text-destructive' : 'border-border hover:border-destructive/50 hover:text-destructive'}`}
+                className="reader-action reader-like"
               >
                 {liking ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <Heart className={`size-4 ${liked ? 'fill-current' : ''}`} aria-hidden="true" />}
                 {liked ? 'Liked' : 'Like'} · {likeCount.toLocaleString()}
@@ -429,105 +493,127 @@ export function ReaderView({
                 onClick={() => void toggleSaved()}
                 disabled={saving}
                 aria-pressed={isSaved}
-                className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border px-4 text-sm font-bold hover:border-accent hover:text-accent disabled:opacity-60"
+                className="reader-action reader-save"
               >
                 {saving ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <Bookmark className={`size-4 ${isSaved ? 'fill-current' : ''}`} aria-hidden="true" />}
                 {isSaved ? 'Saved to library' : 'Add to library'}
               </button>
-              <span className="inline-flex min-h-11 items-center gap-2 px-2 text-xs text-muted-foreground" aria-label={`${viewCount.toLocaleString()} views`}>
-                <Eye className="size-4" aria-hidden="true" />
+              <span className="reader-views" aria-label={`${viewCount.toLocaleString()} views`}>
+                <Eye aria-hidden="true" />
                 {viewCount.toLocaleString()} views
               </span>
             </div>
+            {data.work.type === 'story' && isWorkOverview && data.currentChapter && (
+              <button type="button" onClick={chooseChapter} className="studio-btn studio-btn-primary reader-choose">
+                <BookOpen aria-hidden="true" />
+                Choose a chapter
+              </button>
+            )}
           </div>
+          {data.currentUserId !== data.work.authorId && (
+            <details className="reader-menu group relative shrink-0">
+              <summary className="reader-more" aria-label="Work actions">
+                <MoreHorizontal className="size-5" />
+              </summary>
+              <div role="menu" aria-label="Work actions" className="absolute right-0 z-20 mt-1 min-w-48 rounded-xl border border-border bg-card p-1 shadow-lg">
+                <ContentReportMenuItem
+                  targetType="work"
+                  targetId={data.work.id}
+                  reportedUserId={data.work.authorId}
+                  reportedName={data.work.authorName}
+                  reportedUsername={data.work.authorUsername}
+                  currentUserId={data.currentUserId}
+                  contentLabel={data.work.type === 'comic' ? 'comic' : 'story'}
+                />
+              </div>
+            </details>
+          )}
         </div>
 
-        {message && <p role="alert" className="mt-4 rounded-lg border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">{message}</p>}
-        {likeError && <p role="alert" className="mt-4 rounded-lg border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">{likeError}</p>}
-        {engagementError && <p role="status" className="mt-4 rounded-lg border border-border bg-secondary/50 px-4 py-3 text-sm text-muted-foreground">{engagementError}</p>}
-        {progressError && <p role="status" className="mt-4 text-sm text-muted-foreground">{progressError}</p>}
+        {data.work.type === 'story' && storyTab !== 'read' && (
+          <div role="tablist" aria-label="Story information" className="reader-tabs">
+            {storyTabs.map((tab, index) => (
+              <button
+                key={tab.id}
+                id={`reader-tab-${tab.id}`}
+                type="button"
+                role="tab"
+                aria-selected={storyTab === tab.id}
+                aria-controls={`reader-panel-${tab.id}`}
+                tabIndex={storyTab === tab.id ? 0 : -1}
+                onClick={() => setStoryTab(tab.id)}
+                onKeyDown={(event) => {
+                  let nextIndex = index
+                  if (event.key === 'ArrowRight') nextIndex = (index + 1) % storyTabs.length
+                  else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + storyTabs.length) % storyTabs.length
+                  else if (event.key === 'Home') nextIndex = 0
+                  else if (event.key === 'End') nextIndex = storyTabs.length - 1
+                  else return
+                  event.preventDefault()
+                  setStoryTab(storyTabs[nextIndex].id)
+                  event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[nextIndex]?.focus()
+                }}
+                className="reader-tab"
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
 
-        {data.work.type === 'story' && (
-          <>
-            {storyTab !== 'read' && <div role="tablist" aria-label="Story information" className="mt-4 flex gap-1 border-b border-border">
-              {storyTabs.map((tab, index) => (
-                <button
-                  key={tab.id}
-                  id={`reader-tab-${tab.id}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={storyTab === tab.id}
-                  aria-controls={`reader-panel-${tab.id}`}
-                  tabIndex={storyTab === tab.id ? 0 : -1}
-                  onClick={() => setStoryTab(tab.id)}
-                  onKeyDown={(event) => {
-                    let nextIndex = index
-                    if (event.key === 'ArrowRight') nextIndex = (index + 1) % storyTabs.length
-                    else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + storyTabs.length) % storyTabs.length
-                    else if (event.key === 'Home') nextIndex = 0
-                    else if (event.key === 'End') nextIndex = storyTabs.length - 1
-                    else return
-                    event.preventDefault()
-                    setStoryTab(storyTabs[nextIndex].id)
-                    event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[nextIndex]?.focus()
-                  }}
-                  className={`min-h-12 border-b-2 px-4 text-sm font-semibold ${storyTab === tab.id ? 'border-accent text-accent' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>}
-            {storyTab === 'about' && (
-              <section id="reader-panel-about" role="tabpanel" aria-labelledby="reader-tab-about" className="py-6">
-                <h2 className="font-serif text-2xl font-bold">Synopsis</h2>
-                <p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-muted-foreground">{data.work.synopsis || 'Wala pang synopsis para sa story na ito.'}</p>
-                <div className="mt-6 flex flex-wrap gap-2">
-                  {data.work.genre && <span className="rounded-full bg-secondary px-3 py-1.5 text-xs font-semibold">{data.work.genre}</span>}
-                  {data.work.language && <span className="rounded-full bg-secondary px-3 py-1.5 text-xs font-semibold">{data.work.language}</span>}
-                  <span className="rounded-full bg-secondary px-3 py-1.5 text-xs font-semibold">{data.work.status}</span>
-                </div>
-                {data.currentChapter && (
-                  <button type="button" onClick={() => setStoryTab('contents')} className="mt-6 min-h-11 rounded-full bg-accent px-5 text-sm font-bold text-accent-foreground">
-                    Choose a chapter
-                  </button>
-                )}
-              </section>
-            )}
-            {storyTab === 'contents' && (
-              <section id="reader-panel-contents" role="tabpanel" aria-labelledby="reader-tab-contents" className="py-6">
-                <h2 className="font-serif text-2xl font-bold">Table of Contents</h2>
-                {data.chapters.length ? (
-                  <ol className="mt-4 divide-y divide-border rounded-xl border border-border">
-                    {data.chapters.map((chapter) => (
-                      <li key={chapter.id}>
-                        <Link href={`/works/${workId}?chapter=${chapter.number}`} onClick={() => setStoryTab('read')} className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-muted/50">
-                          <span className="text-xs font-bold text-accent">{chapter.number}</span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate font-semibold">{chapter.title}</span>
-                            <span className={`mt-0.5 block text-xs ${chapterProgress[chapter.id] === 'completed' ? 'font-semibold text-green-700 dark:text-green-400' : 'text-muted-foreground'}`}>
-                              {chapterProgress[chapter.id] === 'completed'
-                                ? 'Read'
-                                : chapterProgress[chapter.id] === 'in_progress'
-                                  ? 'Continue reading'
-                                  : 'Start reading'}
-                            </span>
+      {(message || likeError || engagementError || progressError) && (
+        <div className="reader-alerts">
+          {message && <p role="alert" className="reader-alert">{message}</p>}
+          {likeError && <p role="alert" className="reader-alert">{likeError}</p>}
+          {engagementError && <p role="status" className="reader-notice">{engagementError}</p>}
+          {progressError && <p role="status" className="reader-notice">{progressError}</p>}
+        </div>
+      )}
+
+      <div className={`reader-content ${data.work.type === 'story' && isWorkOverview && data.chapters.length === 0 ? 'reader-content-split' : ''}`}>
+        {data.work.type === 'story' && storyTab === 'about' && (
+          <section id="reader-panel-about" role="tabpanel" aria-labelledby="reader-tab-about" className="reader-card reader-panel">
+            <h2 className="reader-heading font-serif">Synopsis</h2>
+            <p className="reader-synopsis font-serif">{data.work.synopsis || 'Wala pang synopsis para sa story na ito.'}</p>
+          </section>
+        )}
+
+        {data.work.type === 'story' && storyTab === 'contents' && (
+          <section id="reader-panel-contents" role="tabpanel" aria-labelledby="reader-tab-contents" className="reader-card reader-panel">
+            <div className="reader-contents-header">
+              <h2 className="reader-heading font-serif">Table of Contents</h2>
+              <span>{data.chapters.length} {data.chapters.length === 1 ? 'chapter' : 'chapters'}</span>
+            </div>
+            {data.chapters.length ? (
+              <ol className="reader-chapters">
+                {data.chapters.map((chapter) => (
+                  <li key={chapter.id}>
+                    <Link href={`/works/${workId}?chapter=${chapter.number}`} onClick={() => setStoryTab('read')} className="project-chapter">
+                      <span className="project-chapter-number font-serif">{chapter.number}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="project-chapter-title">{chapter.title}</span>
+                        {chapterProgress[chapter.id] !== 'completed' && (
+                          <span className="project-chapter-meta">
+                            {chapterProgress[chapter.id] === 'in_progress' ? 'Continue reading' : 'Start reading'}
                           </span>
-                          <ChevronRight className="ml-auto size-4 text-muted-foreground" aria-hidden="true" />
-                        </Link>
-                      </li>
-                    ))}
-                  </ol>
-                ) : (
-                  <p className="mt-4 rounded-xl border border-dashed border-border p-5 text-sm text-muted-foreground">Wala pang nailathalang kabanata.</p>
-                )}
-              </section>
+                        )}
+                      </span>
+                      {chapterProgress[chapter.id] === 'completed' && <span className="reader-chapter-done">Read</span>}
+                      <ChevronRight className="reader-chapter-chevron" aria-hidden="true" />
+                    </Link>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="reader-no-chapters">Wala pang nailathalang kabanata.</p>
             )}
-          </>
+          </section>
         )}
 
         {data.work.type === 'comic' ? (
           comicPages.length ? (
-            <section aria-label="Comic pages" className={`mt-6 overflow-hidden rounded-xl ${readerBackground}`}>
+            <section aria-label="Comic pages" className={`reader-comic ${readerBackground}`}>
               <div className={`mx-auto flex max-w-3xl flex-col ${pageSpacing} ${data.comicReadingDirection === 'vertical' ? '' : 'p-3 sm:p-6'}`}>
                 {(data.comicReadingDirection === 'vertical' ? comicPages : [comicPages[comicIndex] ?? comicPages[0]]).map((page) => (
                   <figure key={page.id} className="m-0">
@@ -557,191 +643,232 @@ export function ReaderView({
               {data.comicAuthorNote && <aside className="border-t border-current/15 p-5"><h2 className="font-bold">Author&apos;s note</h2><p className="mt-2 whitespace-pre-wrap text-sm leading-6">{data.comicAuthorNote}</p></aside>}
             </section>
           ) : (
-            <div className="py-10 text-center">
-              <h2 className="font-serif text-2xl font-bold">Wala pang nailathalang comic pages</h2>
-              <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-muted-foreground">Subukan ulit mamaya habang inaayos ng artist ang episode.</p>
+            <div className="reader-card reader-empty">
+              <span className="reader-empty-icon"><SunOrMoon /></span>
+              <h2 className="font-serif">Wala pang nailathalang comic pages</h2>
+              <p>Subukan ulit mamaya habang inaayos ng artist ang episode.</p>
             </div>
           )
         ) : data.currentChapter && storyTab === 'read' ? (
-          <article id="reader-panel-read" className="mx-auto w-full max-w-3xl py-8">
-            <button type="button" onClick={() => setStoryTab('contents')} className="mb-6 inline-flex min-h-11 items-center gap-1 rounded-lg pr-3 text-sm font-bold text-muted-foreground hover:text-accent">
-              <ChevronLeft className="size-4" aria-hidden="true" />
-              Back to chapters
-            </button>
-            <p className="text-center text-xs font-bold uppercase tracking-widest text-accent">
-              Chapter {data.currentChapter.number}
-            </p>
-            <h2 className="mt-2 text-center font-serif text-2xl font-bold">{data.currentChapter.title}</h2>
-            {paragraphCommentCountError && (
-              <p role="status" className="mt-3 text-center text-xs text-muted-foreground">{paragraphCommentCountError}</p>
-            )}
-            {chapterParagraphs.length ? (
-              <div className="mx-auto mt-8 max-w-2xl space-y-6 font-serif text-lg leading-8">
-                {chapterParagraphs.map((paragraph, index) => (
-                  <section
-                    key={`${data.currentChapter!.id}-${index}`}
-                    id={`paragraph-discussion-${index}`}
-                    className="group relative"
-                    onPointerDown={(event) => beginParagraphPress(event, index, paragraph)}
-                    onPointerUp={clearDiscussionPress}
-                    onPointerCancel={clearDiscussionPress}
-                    onPointerLeave={clearDiscussionPress}
-                    onContextMenu={(event) => {
-                      if (discussionPointerType.current !== 'touch') return
-                      event.preventDefault()
-                      clearDiscussionPress()
-                      setSelectedDiscussion({ index, text: paragraph })
-                    }}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => openDiscussion(index, paragraph)}
-                      aria-expanded={selectedDiscussion?.index === index}
-                      aria-label={`${selectedDiscussion?.index === index ? 'Close' : 'Open'} discussion for paragraph ${index + 1}${(paragraphCommentCountsChapterId === data.currentChapter!.id ? paragraphCommentCounts[index] ?? 0 : 0) > 0 ? `, ${paragraphCommentCounts[index]} ${paragraphCommentCounts[index] === 1 ? 'comment' : 'comments'}` : ''}`}
-                      title="Discuss this paragraph"
-                      className="absolute right-0 top-0 z-10 inline-flex min-h-8 min-w-8 -translate-y-2 items-center justify-center gap-1 rounded-full border border-border bg-card/95 px-2 font-sans text-muted-foreground opacity-0 shadow-sm transition-opacity hover:border-accent hover:text-accent focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent group-hover:opacity-100 group-focus-within:opacity-100 max-lg:opacity-60"
-                    >
-                      <MessageCircle className="size-3.5" aria-hidden="true" />
-                      {(paragraphCommentCountsChapterId === data.currentChapter!.id ? paragraphCommentCounts[index] ?? 0 : 0) > 0 && (
-                        <span className="text-[10px] font-bold">[{paragraphCommentCounts[index]}]</span>
-                      )}
-                    </button>
-                    <p className="whitespace-pre-wrap">{paragraph}</p>
-                  </section>
-                ))}
+          <div className="reader-card reader-chapter">
+            <article id="reader-panel-read" className="reader-article">
+              <div className="reader-chapter-top">
+                <button type="button" onClick={() => setStoryTab('contents')} className="reader-back">
+                  <ChevronLeft aria-hidden="true" />
+                  Back to chapters
+                </button>
+                <span>Chapter {chapterIndex + 1} of {data.chapters.length}</span>
               </div>
-            ) : (
-              <p className="mt-8 text-center text-sm text-muted-foreground">Wala pang laman ang kabanatang ito.</p>
-            )}
-            {selectedDiscussion && (
-              <div className="fixed inset-0 z-40 flex items-center justify-center p-4 lg:justify-end lg:p-6">
-                <button
-                  type="button"
-                  onClick={() => setSelectedDiscussion(null)}
-                  className="absolute inset-0 bg-black/35"
-                  aria-label="Close paragraph discussion"
-                />
-                <div className="relative z-10 w-full max-w-md font-sans text-base lg:mr-2 lg:w-[min(26rem,calc(100vw-3rem))]">
-                  <ChapterDiscussionPanel
-                    chapterId={data.currentChapter.id}
-                    paragraphIndex={selectedDiscussion.index}
-                    anchorText={selectedDiscussion.text}
-                    currentUserId={data.currentUserId}
-                    onCommentCreated={(paragraphIndex) => {
-                      if (paragraphIndex === null) return
-                      setParagraphCommentCountsChapterId(data.currentChapter!.id)
-                      setParagraphCommentCounts((counts) => ({
-                        ...counts,
-                        [paragraphIndex]: (counts[paragraphIndex] ?? 0) + 1,
-                      }))
-                    }}
-                    onClose={() => setSelectedDiscussion(null)}
-                    onLoginRequired={() => router.push(`/login?next=${encodeURIComponent(`/works/${data.work!.id}?chapter=${data.currentChapter!.number}`)}`)}
-                  />
+              {data.currentChapter.headerImageUrl && (
+                <div className="reader-chapter-header-image">
+                  <Image src={data.currentChapter.headerImageUrl} alt="" fill sizes="(max-width: 768px) 100vw, 720px" className="object-cover" unoptimized />
                 </div>
-              </div>
-            )}
-            <div
-              aria-hidden="true"
-              ref={(element) => {
-                const chapter = data.currentChapter
-                if (!element || !data.currentUserId || !chapter?.body.trim() || chapterProgress[chapter.id] !== 'in_progress') return
-                const chapterId = chapter.id
-                const observer = new IntersectionObserver((entries) => {
-                  if (!entries.some((entry) => entry.isIntersecting) || completionInFlight.current.has(chapterId)) return
-                  completionInFlight.current.add(chapterId)
-                  void (async () => {
-                    try {
-                      const { data: recorded, error } = await getSupabaseClient().rpc('record_my_chapter_reading_progress', {
-                        p_chapter_id: chapterId,
-                        p_completed: true,
-                      })
-                      if (error) {
+              )}
+              <p className="reader-chapter-number">
+                Chapter {data.currentChapter.number}
+              </p>
+              <h2 className="reader-chapter-title font-serif">{data.currentChapter.title}</h2>
+              <div className="reader-woven-bar" aria-hidden="true" />
+              {paragraphCommentCountError && (
+                <p role="status" className="mt-3 text-center text-xs text-muted-foreground">{paragraphCommentCountError}</p>
+              )}
+              {chapterParagraphs.length ? (
+                <div className="reader-text font-serif">
+                  {chapterParagraphs.map((paragraph, index) => (
+                    <section
+                      key={`${data.currentChapter!.id}-${index}`}
+                      id={`paragraph-discussion-${index}`}
+                      className="group relative"
+                      onPointerDown={(event) => beginParagraphPress(event, index, paragraph)}
+                      onPointerUp={clearDiscussionPress}
+                      onPointerCancel={clearDiscussionPress}
+                      onPointerLeave={clearDiscussionPress}
+                      onContextMenu={(event) => {
+                        if (discussionPointerType.current !== 'touch') return
+                        event.preventDefault()
+                        clearDiscussionPress()
+                        setSelectedDiscussion({ index, text: paragraph })
+                      }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => openDiscussion(index, paragraph)}
+                        aria-expanded={selectedDiscussion?.index === index}
+                        aria-label={`${selectedDiscussion?.index === index ? 'Close' : 'Open'} discussion for paragraph ${index + 1}${(paragraphCommentCountsChapterId === data.currentChapter!.id ? paragraphCommentCounts[index] ?? 0 : 0) > 0 ? `, ${paragraphCommentCounts[index]} ${paragraphCommentCounts[index] === 1 ? 'comment' : 'comments'}` : ''}`}
+                        title="Discuss this paragraph"
+                        className="absolute right-0 top-0 z-10 inline-flex min-h-8 min-w-8 -translate-y-2 items-center justify-center gap-1 rounded-full border border-border bg-card/95 px-2 font-sans text-muted-foreground opacity-0 shadow-sm transition-opacity hover:border-accent hover:text-accent focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent group-hover:opacity-100 group-focus-within:opacity-100 max-lg:opacity-60"
+                      >
+                        <MessageCircle className="size-3.5" aria-hidden="true" />
+                        {(paragraphCommentCountsChapterId === data.currentChapter!.id ? paragraphCommentCounts[index] ?? 0 : 0) > 0 && (
+                          <span className="text-[10px] font-bold">[{paragraphCommentCounts[index]}]</span>
+                        )}
+                      </button>
+                      <p className="whitespace-pre-wrap">{paragraph}</p>
+                    </section>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-8 text-center text-sm text-muted-foreground">Wala pang laman ang kabanatang ito.</p>
+              )}
+              {selectedDiscussion && (
+                <div className="fixed inset-0 z-40 flex items-center justify-center p-4 lg:justify-end lg:p-6">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDiscussion(null)}
+                    className="absolute inset-0 bg-[var(--sl-modal-scrim)]"
+                    aria-label="Close paragraph discussion"
+                  />
+                  <div className="relative z-10 w-full max-w-md font-sans text-base lg:mr-2 lg:w-[min(26rem,calc(100vw-3rem))]">
+                    <ChapterDiscussionPanel
+                      chapterId={data.currentChapter.id}
+                      paragraphIndex={selectedDiscussion.index}
+                      anchorText={selectedDiscussion.text}
+                      storyAuthorId={data.work.authorId}
+                      currentUserId={data.currentUserId}
+                      onCommentCreated={(paragraphIndex) => {
+                        if (paragraphIndex === null) return
+                        setParagraphCommentCountsChapterId(data.currentChapter!.id)
+                        setParagraphCommentCounts((counts) => ({
+                          ...counts,
+                          [paragraphIndex]: (counts[paragraphIndex] ?? 0) + 1,
+                        }))
+                      }}
+                      onClose={() => setSelectedDiscussion(null)}
+                      onLoginRequired={() => router.push(`/login?next=${encodeURIComponent(`/works/${data.work!.id}?chapter=${data.currentChapter!.number}`)}`)}
+                    />
+                  </div>
+                </div>
+              )}
+              <div
+                aria-hidden="true"
+                ref={(element) => {
+                  const chapter = data.currentChapter
+                  if (!element || !data.currentUserId || !chapter?.body.trim() || chapterProgress[chapter.id] !== 'in_progress') return
+                  const chapterId = chapter.id
+                  const observer = new IntersectionObserver((entries) => {
+                    if (!entries.some((entry) => entry.isIntersecting) || completionInFlight.current.has(chapterId)) return
+                    completionInFlight.current.add(chapterId)
+                    void (async () => {
+                      try {
+                        const { data: recorded, error } = await getSupabaseClient().rpc('record_my_chapter_reading_progress', {
+                          p_chapter_id: chapterId,
+                          p_completed: true,
+                        })
+                        if (error) {
+                          setProgressError('Could not save chapter completion. Check your connection and try again.')
+                          return
+                        }
+                        const status = recorded?.[0]?.status
+                        if (status === 'completed') setChapterProgress((current) => ({ ...current, [chapterId]: 'completed' }))
+                      } catch {
                         setProgressError('Could not save chapter completion. Check your connection and try again.')
-                        return
+                      } finally {
+                        completionInFlight.current.delete(chapterId)
                       }
-                      const status = recorded?.[0]?.status
-                      if (status === 'completed') setChapterProgress((current) => ({ ...current, [chapterId]: 'completed' }))
-                    } catch {
-                      setProgressError('Could not save chapter completion. Check your connection and try again.')
-                    } finally {
-                      completionInFlight.current.delete(chapterId)
-                    }
-                  })()
-                }, { threshold: 1 })
-                observer.observe(element)
-                return () => observer.disconnect()
-              }}
-              className="h-px"
-            />
-          </article>
-        ) : (
-          <div className="py-10 text-center">
-            <h2 className="font-serif text-2xl font-bold">Wala pang nailathalang kabanata</h2>
-            <p className="mt-2 text-sm text-muted-foreground">Subukan ulit mamaya habang inaayos ng author ang kuwento.</p>
+                    })()
+                  }, { threshold: 1 })
+                  observer.observe(element)
+                  return () => observer.disconnect()
+                }}
+                className="h-px"
+              />
+              <p className="reader-ornament" aria-hidden="true">◆ ◆ ◆</p>
+            </article>
+            <nav aria-label="Chapter navigation" className="reader-chapter-nav">
+              {previousChapter ? (
+                <Link href={`/works/${data.work.id}?chapter=${previousChapter.number}`} className="studio-btn studio-btn-outline">
+                  <ChevronLeft aria-hidden="true" />
+                  Previous
+                </Link>
+              ) : (
+                <button type="button" disabled className="studio-btn studio-btn-outline">
+                  <ChevronLeft aria-hidden="true" />
+                  Previous
+                </button>
+              )}
+              <ChapterListButton workId={workId} chapters={data.chapters} currentChapterId={data.currentChapter.id} />
+              {nextChapter ? (
+                <Link href={`/works/${data.work.id}?chapter=${nextChapter.number}`} className="studio-btn studio-btn-outline reader-next">
+                  Next
+                  <ChevronRight aria-hidden="true" />
+                </Link>
+              ) : (
+                <button type="button" disabled className="studio-btn studio-btn-outline reader-next">
+                  Next
+                  <ChevronRight aria-hidden="true" />
+                </button>
+              )}
+            </nav>
           </div>
-        )}
+        ) : data.chapters.length === 0 ? (
+          <div className="reader-card reader-empty">
+            <span className="reader-empty-icon"><SunOrMoon /></span>
+            <h2 className="font-serif">Wala pang nailathalang kabanata</h2>
+            <p>Subukan ulit mamaya habang inaayos ng author ang kuwento.</p>
+          </div>
+        ) : null}
+      </div>
 
-        {data.work.type === 'story' && data.currentChapter && storyTab === 'read' && (
-          <>
-          <nav aria-label="Chapter navigation" className="flex items-center justify-between gap-4 border-t border-border pt-4">
-            {previousChapter ? (
-              <Link href={`/works/${data.work.id}?chapter=${previousChapter.number}`} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border px-4 text-sm font-bold hover:border-accent">
-                <ChevronLeft className="size-4" aria-hidden="true" />
-                Previous
-              </Link>
-            ) : <span />}
-            <span className="text-xs text-muted-foreground">Chapter {chapterIndex + 1} of {data.chapters.length}</span>
-            {nextChapter ? (
-              <Link href={`/works/${data.work.id}?chapter=${nextChapter.number}`} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-accent px-4 text-sm font-bold text-accent-foreground">
-                Next
-                <ChevronRight className="size-4" aria-hidden="true" />
-              </Link>
-            ) : <span />}
-          </nav>
-          <div id="chapter-discussion" className="mt-8 border-t border-border pt-8">
+      {data.work.type === 'story' && data.currentChapter && storyTab === 'read' && (
+        <>
+          <div id="chapter-discussion">
             <ChapterDiscussionPanel
               chapterId={data.currentChapter.id}
               paragraphIndex={null}
               anchorText=""
+              storyAuthorId={data.work.authorId}
               currentUserId={data.currentUserId}
+              heading={(
+                <>
+                  <p className="discussion-eyebrow"><SunOrMoon />This chapter</p>
+                  <h3 className="discussion-title font-serif">Discussion</h3>
+                </>
+              )}
               onLoginRequired={() => router.push(`/login?next=${encodeURIComponent(`/works/${data.work!.id}?chapter=${data.currentChapter!.number}`)}`)}
               onSignUpRequired={() => router.push(`/signup?next=${encodeURIComponent(`/works/${data.work!.id}?chapter=${data.currentChapter!.number}`)}`)}
             />
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              const scrollableHeight = document.documentElement.scrollHeight - window.innerHeight
-              window.scrollTo({ top: scrollableHeight * savedScrollProgress, behavior: 'smooth' })
-            }}
-            className="fixed bottom-4 right-4 z-20 inline-flex min-h-12 items-center gap-2 rounded-full bg-accent px-5 text-sm font-bold text-accent-foreground shadow-lg hover:brightness-95 sm:bottom-6 sm:right-6"
-          >
-            Continue Reading
-          </button>
-          </>
-        )}
-          </div>
-        </div>
-      </Panel>
+          {canContinueReading && (
+            <button
+              type="button"
+              onClick={() => {
+                const chapter = measureChapter()
+                if (!chapter) return
+                const furthest = furthestRead.current[data.currentChapter!.id] ?? 0
+                const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+                window.scrollTo({
+                  top: chapter.top + chapter.length * furthest,
+                  behavior: reduceMotion ? 'instant' : 'smooth',
+                })
+              }}
+              className="reader-continue"
+            >
+              <BookOpen aria-hidden="true" />
+              Continue Reading
+            </button>
+          )}
+        </>
+      )}
+
       {data.work.type === 'story' && storyTab !== 'read' && (
-        <Panel className="p-4 sm:p-6">
-          <section id="story-discussion" aria-labelledby="story-discussion-heading">
-            <p className="eyebrow">The whole story</p>
-            <h2 id="story-discussion-heading" className="mt-2 font-serif text-2xl font-bold">Story discussion</h2>
-            <p className="mt-2 text-sm text-muted-foreground">Talk about the story as a whole with other readers.</p>
-            <div className="mt-5">
-              <ChapterDiscussionPanel
-                workId={data.work.id}
-                paragraphIndex={null}
-                anchorText=""
-                currentUserId={data.currentUserId}
-                onLoginRequired={() => router.push(`/login?next=${encodeURIComponent(`/works/${data.work!.id}`)}`)}
-                onSignUpRequired={() => router.push(`/signup?next=${encodeURIComponent(`/works/${data.work!.id}`)}`)}
-              />
-            </div>
-          </section>
-        </Panel>
+        <section id="story-discussion" aria-labelledby="story-discussion-heading">
+          <ChapterDiscussionPanel
+            workId={data.work.id}
+            storyAuthorId={data.work.authorId}
+            paragraphIndex={null}
+            anchorText=""
+            currentUserId={data.currentUserId}
+            heading={(
+              <>
+                <p className="discussion-eyebrow"><SunOrMoon />The whole story</p>
+                <h2 id="story-discussion-heading" className="discussion-title font-serif">Story discussion</h2>
+                <p className="discussion-subtitle">Talk about the story as a whole with other readers.</p>
+              </>
+            )}
+            onLoginRequired={() => router.push(`/login?next=${encodeURIComponent(`/works/${data.work!.id}`)}`)}
+            onSignUpRequired={() => router.push(`/signup?next=${encodeURIComponent(`/works/${data.work!.id}`)}`)}
+          />
+        </section>
       )}
     </div>
   )

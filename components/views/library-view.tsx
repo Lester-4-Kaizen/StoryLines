@@ -3,9 +3,12 @@
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { BookMarked, Clock3, Heart, LoaderCircle, Trash2 } from 'lucide-react'
+import { BookMarked, ChevronDown, Clock3, Heart, LoaderCircle, Trash2 } from 'lucide-react'
 import { EmptyState } from '@/components/shared/empty-state'
+import { InabelPattern } from '@/components/shared/inabel-pattern'
 import { Panel } from '@/components/shared/panel'
+import { TitleCover } from '@/components/shared/title-cover'
+import { SunOrMoon } from '@/components/shared/sun-or-moon'
 import { getSupabaseClient } from '@/lib/supabase'
 import type { LibraryPageData, LibraryWork } from '@/lib/library-data'
 
@@ -29,18 +32,16 @@ function Cover({ work, className = '' }: { work: LibraryWork; className?: string
   return (
     <div
       aria-hidden="true"
-      className={`relative overflow-hidden rounded-xl bg-primary ${work.type === 'comic' ? 'bg-accent' : ''} ${className}`}
+      className={`library-cover ${className}`}
       style={coverStyle}
     >
-      {!work.coverImageUrl && (
-        <span className="absolute inset-0 bg-gradient-to-br from-white/10 to-black/10" />
-      )}
+      {!work.coverImageUrl && <TitleCover title={work.title} authorName={work.authorName} />}
       {workHasNewChapter(work) && (
-        <span className="absolute bottom-2 left-2 rounded-full bg-black/75 px-2 py-1 text-[10px] font-bold text-white">
+        <span className="library-badge">
           May bagong kabanata
         </span>
       )}
-      <span className="absolute right-0 top-0 h-7 w-5 bg-accent [clip-path:polygon(0_0,100%_0,100%_100%,50%_74%,0_100%)]" />
+      <span className="library-ribbon" />
     </div>
   )
 }
@@ -55,25 +56,27 @@ function SavedWorkCard({
   disabled: boolean
 }) {
   return (
-    <article className="min-w-0">
-      <Link href={readerHref(work)} className="group block rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
-        <Cover work={work} className="aspect-[0.68] transition-transform group-hover:-translate-y-1 motion-reduce:transform-none motion-reduce:transition-none" />
-        <h3 className="mt-2 line-clamp-2 font-serif text-sm font-bold leading-5 group-hover:text-accent">{work.title}</h3>
+    <article className="library-card">
+      <Link href={readerHref(work)} className="block">
+        <Cover work={work} />
+        {/* Phones show the label above the title, because the cover is small there */}
+        {workHasNewChapter(work) && <span className="library-card-new" aria-hidden="true">May bagong kabanata</span>}
+        <h3 className="library-card-title line-clamp-2">{work.title}</h3>
       </Link>
-      <p className="truncate text-xs text-muted-foreground">
+      <p className="library-card-author truncate">
         {work.authorName}{work.authorUsername ? ` · @${work.authorUsername}` : ''}
       </p>
-      <p className="truncate text-xs text-muted-foreground">
+      <p className="library-card-kind truncate">
         {work.type === 'story' ? 'Story' : 'Comic'}{work.genre ? ` · ${work.genre}` : ''}
       </p>
       <button
         type="button"
         onClick={() => onUnsave(work.id)}
         disabled={disabled}
-        className="mt-1 inline-flex min-h-11 items-center gap-1 rounded-md text-xs font-semibold text-muted-foreground hover:text-destructive focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="library-card-action"
         aria-label={`Remove ${work.title} from saved works`}
       >
-        <BookMarked className="size-3.5" aria-hidden="true" />
+        <BookMarked className="size-4" aria-hidden="true" />
         Remove
       </button>
     </article>
@@ -90,25 +93,27 @@ function LikedWorkCard({
   disabled: boolean
 }) {
   return (
-    <article className="min-w-0">
-      <Link href={readerHref(work)} className="group block rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
-        <Cover work={work} className="aspect-[0.68] transition-transform group-hover:-translate-y-1 motion-reduce:transform-none motion-reduce:transition-none" />
-        <h3 className="mt-2 line-clamp-2 font-serif text-sm font-bold leading-5 group-hover:text-accent">{work.title}</h3>
+    <article className="library-card">
+      <Link href={readerHref(work)} className="block">
+        <Cover work={work} />
+        {/* Phones show the label above the title, because the cover is small there */}
+        {workHasNewChapter(work) && <span className="library-card-new" aria-hidden="true">May bagong kabanata</span>}
+        <h3 className="library-card-title line-clamp-2">{work.title}</h3>
       </Link>
-      <p className="truncate text-xs text-muted-foreground">
+      <p className="library-card-author truncate">
         {work.authorName}{work.authorUsername ? ` · @${work.authorUsername}` : ''}
       </p>
-      <p className="truncate text-xs text-muted-foreground">
+      <p className="library-card-kind truncate">
         {work.type === 'story' ? 'Story' : 'Comic'}{work.genre ? ` · ${work.genre}` : ''}
       </p>
       <button
         type="button"
         onClick={() => onUnlike(work.id)}
         disabled={disabled}
-        className="mt-1 inline-flex min-h-11 items-center gap-1 rounded-md text-xs font-semibold text-accent hover:text-destructive focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+        className="library-card-action library-card-unlike disabled:opacity-50"
         aria-label={`Unlike ${work.title}`}
       >
-        <Heart className="size-3.5 fill-current" aria-hidden="true" />
+        <Heart className="size-4 fill-current" aria-hidden="true" />
         Unlike
       </button>
     </article>
@@ -127,9 +132,9 @@ function HistoryRow({
   const chapter = work.resumeChapterNumber ?? 1
   return (
     <li className="flex items-center gap-3 border-t border-border py-3 first:border-t-0">
-      <Cover work={work} className="size-12 shrink-0 rounded-md" />
+      <Cover work={work} />
       <div className="min-w-0 flex-1">
-        <Link href={readerHref(work, chapter)} className="line-clamp-1 text-sm font-bold hover:text-accent">
+        <Link href={readerHref(work, chapter)} className="line-clamp-2 wrap-anywhere text-sm font-bold hover:text-accent sm:line-clamp-1">
           {work.title}
         </Link>
         <p className="mt-0.5 truncate text-xs text-muted-foreground">
@@ -639,12 +644,18 @@ export function LibraryView({ initialData }: { initialData: LibraryPageData }) {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-7">
-      <header>
-        <span className="eyebrow">Sarili mong estante</span>
-        <h1 className="mt-2 font-serif text-5xl font-bold">Library.</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Nandito ang mga sinave mo, mga nagustuhan mong gawa, at mga huli mong binasa.</p>
-      </header>
+    <div className="sl-page flex w-full flex-col gap-8">
+      <section className="sl-hero library-hero">
+        <InabelPattern id="library-hero-inabel" className="sl-hero-pattern" />
+        <header>
+          <span className="home-eyebrow">
+            <SunOrMoon />
+            Sarili mong estante
+          </span>
+          <h1 className="font-serif">Library.</h1>
+          <p>Nandito ang mga sinave mo, mga nagustuhan mong gawa, at mga huli mong binasa.</p>
+        </header>
+      </section>
 
       {data.error ? (
         <div role="alert">
@@ -662,37 +673,37 @@ export function LibraryView({ initialData }: { initialData: LibraryPageData }) {
         </div>
       ) : (
         <>
-          <section aria-labelledby="continue-reading-title">
-            <h2 id="continue-reading-title" className="mb-3 font-serif text-xl font-bold">Continue reading</h2>
+          <section aria-labelledby="continue-reading-title" className="library-continue-section">
+            <h2 id="continue-reading-title" className="library-heading font-serif">Continue reading</h2>
             {data.continueReading.length ? (
-              <div className="grid gap-3 md:grid-cols-3">
+              <div className="library-continue">
                 {data.continueReading.map((work) => {
                   const progress = work.chapterCount
                     ? Math.min(100, Math.round(((work.resumeChapterNumber ?? 1) / work.chapterCount) * 100))
                     : 0
                   return (
-                    <Panel key={work.id} className="flex min-w-0 items-center gap-3 p-3">
-                      <Cover work={work} className="size-16 shrink-0 rounded-lg" />
+                    <Panel key={work.id} className="library-continue-card">
+                      <Cover work={work} />
                       <div className="min-w-0 flex-1">
-                        <h3 className="truncate text-sm font-bold">{work.title}</h3>
-                        <p className="truncate text-xs text-muted-foreground">
+                        <h3 className="library-continue-title">{work.title}</h3>
+                        <p className="library-continue-chapter">
                           {work.resumeChapterTitle ?? `Kabanata ${work.resumeChapterNumber ?? 1}`}
                           {work.chapterCount ? ` · Chapter ${work.resumeChapterNumber ?? 1} of ${work.chapterCount}` : ''}
                         </p>
                         <div
-                          className="mt-2 h-1 overflow-hidden rounded-full bg-muted"
+                          className="library-progress"
                           role="progressbar"
                           aria-label="Reading progress by chapter"
                           aria-valuemin={0}
                           aria-valuemax={100}
                           aria-valuenow={progress}
                         >
-                          <div className="h-full rounded-full bg-accent" style={{ width: `${progress}%` }} />
+                          <div className="library-progress-fill" style={{ width: `${progress}%` }} />
                         </div>
                       </div>
                       <Link
                         href={readerHref(work, work.resumeChapterNumber)}
-                        className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-accent px-3 text-xs font-bold text-accent-foreground hover:brightness-95"
+                        className="library-resume"
                       >
                         Resume
                       </Link>
@@ -701,13 +712,13 @@ export function LibraryView({ initialData }: { initialData: LibraryPageData }) {
                 })}
               </div>
             ) : (
-              <div className="rounded-2xl border border-dashed border-border bg-card/60 px-5 py-4 text-sm text-muted-foreground">
+              <div className="library-empty-note">
                 Wala ka pang binabalikan. <Link href="/browse" className="font-bold text-accent underline underline-offset-2">Maghanap ng babasahin</Link>
               </div>
             )}
           </section>
 
-          <div role="tablist" aria-label="Library categories" onKeyDown={handleTabKeyDown} className="flex gap-5 border-b border-border">
+          <div role="tablist" aria-label="Library categories" onKeyDown={handleTabKeyDown} className="sl-tabs">
             {(['Saved', 'Liked', 'History'] as LibraryTab[]).map((item) => (
               <button
                 key={item}
@@ -718,9 +729,7 @@ export function LibraryView({ initialData }: { initialData: LibraryPageData }) {
                 aria-selected={tab === item}
                 tabIndex={tab === item ? 0 : -1}
                 onClick={() => setTab(item)}
-                className={`min-h-11 border-b-2 px-1 text-sm font-bold ${
-                  tab === item ? 'border-accent text-accent' : 'border-transparent text-muted-foreground hover:text-foreground'
-                }`}
+                className="sl-tab"
               >
                 {item}
               </button>
@@ -738,39 +747,37 @@ export function LibraryView({ initialData }: { initialData: LibraryPageData }) {
               tabIndex={0}
               className="flex flex-col gap-5"
             >
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex gap-2 overflow-x-auto pb-1" aria-label="Filter saved works">
+              <div className="library-toolbar">
+                <div className="sl-chips" aria-label="Filter saved works">
                   {filters.map((item) => (
                     <button
                       key={item}
                       type="button"
                       aria-pressed={filter === item}
                       onClick={() => setFilter(item)}
-                      className={`min-h-11 shrink-0 rounded-full border px-3 text-xs font-bold ${
-                        filter === item ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:border-accent'
-                      }`}
+                      className={`sl-chip ${item === 'With new chapters' ? 'sl-chip-accent library-chip-new' : ''}`}
                     >
                       {item}
                     </button>
                   ))}
                 </div>
-                <label className="flex min-h-11 shrink-0 items-center gap-2 self-start rounded-full border border-border bg-card px-3 text-xs font-bold sm:self-auto">
+                <label className="sl-select sl-sort">
                   Sort:
                   <select
                     value={sort}
                     onChange={(event) => setSort(event.target.value as WorkSort)}
-                    className="max-w-44 bg-transparent text-xs outline-none"
                     aria-label="Sort saved works"
                   >
                     <option value="recent">Recently saved</option>
                     <option value="updated">Recently read</option>
                     <option value="title">Title A–Z</option>
                   </select>
+                  <ChevronDown aria-hidden="true" />
                 </label>
               </div>
 
               {visibleSaved.length ? (
-                <section aria-label="Saved works" className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+                <section aria-label="Saved works" className="library-grid">
                   {visibleSaved.map((work) => (
                     <SavedWorkCard
                       key={work.id}
@@ -812,34 +819,32 @@ export function LibraryView({ initialData }: { initialData: LibraryPageData }) {
               tabIndex={0}
               className="flex flex-col gap-5"
             >
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex gap-2 overflow-x-auto pb-1" aria-label="Filter liked works">
+              <div className="library-toolbar">
+                <div className="sl-chips" aria-label="Filter liked works">
                   {filters.map((item) => (
                     <button
                       key={item}
                       type="button"
                       aria-pressed={filter === item}
                       onClick={() => setFilter(item)}
-                      className={`min-h-11 shrink-0 rounded-full border px-3 text-xs font-bold ${
-                        filter === item ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:border-accent'
-                      }`}
+                      className={`sl-chip ${item === 'With new chapters' ? 'sl-chip-accent library-chip-new' : ''}`}
                     >
                       {item}
                     </button>
                   ))}
                 </div>
-                <label className="flex min-h-11 shrink-0 items-center gap-2 self-start rounded-full border border-border bg-card px-3 text-xs font-bold sm:self-auto">
+                <label className="sl-select sl-sort">
                   Sort:
                   <select
                     value={sort}
                     onChange={(event) => setSort(event.target.value as WorkSort)}
-                    className="max-w-44 bg-transparent text-xs outline-none"
                     aria-label="Sort liked works"
                   >
                     <option value="recent">Recently liked</option>
                     <option value="updated">Recently read</option>
                     <option value="title">Title A–Z</option>
                   </select>
+                  <ChevronDown aria-hidden="true" />
                 </label>
               </div>
               {data.likedError ? (
@@ -847,7 +852,7 @@ export function LibraryView({ initialData }: { initialData: LibraryPageData }) {
                   {data.likedError}
                 </p>
               ) : visibleLiked.length ? (
-                <section aria-label="Liked works" className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+                <section aria-label="Liked works" className="library-grid">
                   {visibleLiked.map((work) => (
                     <LikedWorkCard
                       key={work.id}
@@ -882,7 +887,7 @@ export function LibraryView({ initialData }: { initialData: LibraryPageData }) {
             </section>
           ) : (
             <section role="tabpanel" id="library-panel-history" aria-labelledby="library-tab-history" tabIndex={0}>
-              <Panel className="p-4 sm:p-5">
+              <Panel className="library-history p-4 sm:p-5">
                 <div className="mb-1 flex items-center justify-between gap-3">
                   <h2 className="font-serif text-xl font-bold">Reading history</h2>
                   <button

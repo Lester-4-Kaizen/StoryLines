@@ -1,11 +1,13 @@
 'use client'
 
-import { useCallback, useEffect, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react'
-import { X } from 'lucide-react'
+import { useCallback, useEffect, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
+import { FileText, X } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { CommunityCommentThread } from '@/components/shared/community-comment-thread'
 import { MentionTextField } from '@/components/shared/mention-text-field'
+import { ProfileAvatar } from '@/components/shared/profile-avatar'
+import { useCommunity } from '@/lib/community-store'
 import { getErrorMessage } from '@/lib/error-message'
 import { getSupabaseClient } from '@/lib/supabase'
 import type { CommunityComment } from '@/lib/types'
@@ -43,6 +45,8 @@ export function ChapterDiscussionPanel({
   paragraphIndex,
   anchorText,
   currentUserId,
+  heading,
+  storyAuthorId,
   onCommentCreated,
   onClose,
   onLoginRequired,
@@ -53,6 +57,9 @@ export function ChapterDiscussionPanel({
   paragraphIndex: number | null
   anchorText: string
   currentUserId: string | null
+  /** Replaces the plain "Discussion" title above the comments */
+  heading?: ReactNode
+  storyAuthorId?: string
   onCommentCreated?: (paragraphIndex: number | null) => void
   onClose?: () => void
   onLoginRequired: () => void
@@ -62,6 +69,7 @@ export function ChapterDiscussionPanel({
   const chapterWide = !workWide && paragraphIndex === null
   const globalDiscussion = chapterWide || workWide
   const router = useRouter()
+  const { currentProfile } = useCommunity()
   const [comments, setComments] = useState<CommunityComment[]>([])
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
@@ -474,28 +482,31 @@ export function ChapterDiscussionPanel({
       <button type="button" onClick={() => setReload((value) => value + 1)} className="mt-2 min-h-9 text-xs font-bold text-accent">Try again</button>
     </div>
   ) : (
-    <CommunityCommentThread
-      comments={globalDiscussion ? sortedComments : comments}
-      currentUserId={currentUserId}
-      onProfile={openProfile}
-      onReply={replyTo}
-      onReaction={toggleReaction}
-      onDelete={deleteComment}
-      onLoginRequired={login}
-      replyTargetId={replyingTo?.id ?? null}
-      replyTargetName={replyingTo?.authorName}
-      replyDraft={draft}
-      replyError={replyingTo ? error : null}
-      onReplyDraftChange={setDraft}
-      onReplySubmit={(event) => void addComment(event)}
-      onReplyCancel={() => {
-        setReplyingTo(null)
-        setDraft('')
-        setError(null)
-      }}
-      replySubmitting={submitting}
-      reportTargetType={workWide ? 'work_comment' : 'chapter_comment'}
-    />
+    <div className="discussion-thread">
+      <CommunityCommentThread
+        comments={globalDiscussion ? sortedComments : comments}
+        currentUserId={currentUserId}
+        onProfile={openProfile}
+        onReply={replyTo}
+        onReaction={toggleReaction}
+        onDelete={deleteComment}
+        onLoginRequired={login}
+        replyTargetId={replyingTo?.id ?? null}
+        replyTargetName={replyingTo?.authorName}
+        replyDraft={draft}
+        replyError={replyingTo ? error : null}
+        onReplyDraftChange={setDraft}
+        onReplySubmit={(event) => void addComment(event)}
+        onReplyCancel={() => {
+          setReplyingTo(null)
+          setDraft('')
+          setError(null)
+        }}
+        replySubmitting={submitting}
+        reportTargetType={workWide ? 'work_comment' : 'chapter_comment'}
+        storyAuthorId={storyAuthorId}
+      />
+    </div>
   )
   const loadMoreButton = !loading && loadedRootCount < rootCommentCount ? (
     <div className="mt-4 flex justify-center">
@@ -511,50 +522,61 @@ export function ChapterDiscussionPanel({
     </div>
   ) : null
 
-  const commentComposer = currentUserId ? replyingTo ? null : (
-    <form onSubmit={(event) => void addComment(event)} className="border-t border-border pt-4">
-      <label htmlFor={`chapter-comment-input-${paragraphIndex ?? 'chapter'}`} className="sr-only">
-        {workWide ? 'Write a comment about this story' : chapterWide ? 'Write a comment about this chapter' : 'Write a comment about this paragraph'}
-      </label>
-      <MentionTextField
-        as="textarea"
-        id={`chapter-comment-input-${paragraphIndex ?? 'chapter'}`}
-        value={draft}
-        currentUserId={currentUserId}
-        onChange={setDraft}
-        onKeyDown={handleCommentKeyDown}
-        maxLength={500}
-        rows={globalDiscussion ? 3 : 2}
-        placeholder={workWide ? 'Share your thoughts about this story…' : chapterWide ? 'Share your thoughts about this chapter…' : 'Add to the discussion…'}
-        className="w-full resize-y rounded-xl border border-border bg-background p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      />
-      {error && <p role="alert" className="mt-1 text-xs text-destructive">{error}</p>}
-      <div className="mt-2 flex items-center justify-between">
-        <span className="text-[11px] text-muted-foreground">{draft.length}/500</span>
-        <button type="submit" disabled={submitting || !draft.trim()} className="min-h-10 rounded-full bg-accent px-4 text-xs font-bold text-accent-foreground disabled:opacity-50">
-          {submitting ? 'Posting…' : 'Comment'}
-        </button>
+  const rulesLine = (
+    <p className="discussion-rules">
+      <FileText aria-hidden="true" />
+      <span>
+        By commenting, you agree to follow our community rules.{' '}
+        <Link href="/guidelines">Read rules</Link>
+      </span>
+    </p>
+  )
+
+  const commentComposer = currentUserId ? replyingTo ? globalDiscussion ? rulesLine : null : (
+    <form onSubmit={(event) => void addComment(event)} className="discussion-composer">
+      {globalDiscussion && (
+        <ProfileAvatar src={currentProfile?.avatarUrl} name={currentProfile?.displayName ?? ''} className="discussion-avatar" imageSizes="44px" />
+      )}
+      <div className="min-w-0 flex-1">
+        <label htmlFor={`chapter-comment-input-${paragraphIndex ?? 'chapter'}`} className="sr-only">
+          {workWide ? 'Write a comment about this story' : chapterWide ? 'Write a comment about this chapter' : 'Write a comment about this paragraph'}
+        </label>
+        <MentionTextField
+          as="textarea"
+          id={`chapter-comment-input-${paragraphIndex ?? 'chapter'}`}
+          value={draft}
+          currentUserId={currentUserId}
+          onChange={setDraft}
+          onKeyDown={handleCommentKeyDown}
+          maxLength={500}
+          rows={globalDiscussion ? 3 : 2}
+          placeholder={workWide ? 'Share your thoughts about this story…' : chapterWide ? 'Share your thoughts about this chapter…' : 'Add to the discussion…'}
+          className="discussion-textarea"
+        />
+        {error && <p role="alert" className="mt-1 text-xs text-destructive">{error}</p>}
+        <div className="discussion-composer-row">
+          {globalDiscussion && rulesLine}
+          <span className="discussion-counter">{draft.length}/500</span>
+          <button type="submit" disabled={submitting || !draft.trim()} className="discussion-submit">
+            {submitting ? 'Posting…' : 'Comment'}
+          </button>
+        </div>
       </div>
     </form>
   ) : globalDiscussion ? (
-    <div className="border-t border-border pt-4">
-      <div className="rounded-xl border border-border bg-background p-3">
-        <textarea
-          aria-label={workWide ? 'Sign up to join the story discussion' : 'Sign up to join the chapter discussion'}
-          disabled
-          rows={2}
-          placeholder={workWide ? 'Sign up to join the story discussion…' : 'Sign up to join the chapter discussion…'}
-          className="w-full resize-none bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-        />
-        <div className="mt-2 flex justify-end">
-          <button
-            type="button"
-            onClick={onSignUpRequired ?? onLoginRequired}
-            className="min-h-10 rounded-full bg-accent px-4 text-xs font-bold text-accent-foreground"
-          >
-            Sign up to comment
-          </button>
-        </div>
+    <div>
+      <textarea
+        aria-label={workWide ? 'Sign up to join the story discussion' : 'Sign up to join the chapter discussion'}
+        disabled
+        rows={2}
+        placeholder={workWide ? 'Sign up to join the story discussion…' : 'Sign up to join the chapter discussion…'}
+        className="discussion-textarea"
+      />
+      <div className="discussion-composer-row">
+        {rulesLine}
+        <button type="button" onClick={onSignUpRequired ?? onLoginRequired} className="discussion-submit">
+          Sign up to comment
+        </button>
       </div>
     </div>
   ) : (
@@ -563,85 +585,93 @@ export function ChapterDiscussionPanel({
     </button>
   )
 
+  // Story and chapter discussions share this layout
+  if (globalDiscussion) {
+    return (
+      <section aria-label={workWide ? 'Story discussion' : 'Chapter discussion'} className="discussion">
+        {chapterWide && (
+          <div className="reaction-card">
+            <h3 className="font-serif">What did you think of this chapter?</h3>
+            <p className="reaction-total">
+              {totalChapterReactions} {totalChapterReactions === 1 ? 'reaction' : 'reactions'}
+            </p>
+            <div className="reaction-tiles">
+              {CHAPTER_REACTIONS.map((reaction) => (
+                <button
+                  key={reaction.value}
+                  type="button"
+                  aria-pressed={myChapterReaction === reaction.value}
+                  aria-label={`${reaction.label}, ${chapterReactionCounts[reaction.value]} reactions`}
+                  disabled={savingChapterReaction}
+                  onClick={() => void reactToChapter(reaction.value)}
+                  className="reaction-tile"
+                >
+                  <span className="reaction-emoji" aria-hidden="true">{reaction.emoji}</span>
+                  <span className="reaction-count">{chapterReactionCounts[reaction.value]}</span>
+                  <span className="reaction-label">{reaction.label}</span>
+                </button>
+              ))}
+            </div>
+            {chapterReactionError && <p role="alert" className="mt-3 text-xs text-destructive">{chapterReactionError}</p>}
+          </div>
+        )}
+        <div className="discussion-body">
+          <header className="discussion-header">
+            <div className="min-w-0">
+              {heading ?? <h3 className="discussion-title font-serif">Discussion</h3>}
+            </div>
+            <div className="discussion-tools">
+              {!loading && !error && (
+                <span className="discussion-count">
+                  <strong>{totalCommentCount}</strong> {totalCommentCount === 1 ? 'Comment' : 'Comments'}
+                </span>
+              )}
+              <div className="discussion-sort" role="radiogroup" aria-label="Sort comments">
+                {(['newest', 'oldest'] as const).map((order) => (
+                  <button
+                    key={order}
+                    type="button"
+                    role="radio"
+                    aria-checked={commentOrder === order}
+                    onClick={() => setCommentOrder(order)}
+                  >
+                    {order === 'newest' ? 'New' : 'Old'}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </header>
+          <div className="discussion-card">
+            {workWide
+              ? <h3 className="discussion-card-title font-serif">Comments</h3>
+              : <h4 className="discussion-card-title font-serif">Comments</h4>}
+            {commentComposer}
+            <div className="discussion-list">{commentThread}{loadMoreButton}</div>
+          </div>
+        </div>
+      </section>
+    )
+  }
+
+  // One paragraph's discussion, shown in a pop-up
   return (
     <section
-      aria-label={workWide ? 'Story discussion' : chapterWide ? 'Chapter discussion' : `Comments on paragraph ${paragraphIndex! + 1}`}
-      className={chapterWide ? 'w-full' : 'rounded-2xl border border-border bg-card p-4 shadow-xl sm:p-5'}
+      aria-label={`Comments on paragraph ${paragraphIndex! + 1}`}
+      className="discussion-popup"
     >
-      {chapterWide && (
-        <div className="mb-8 rounded-2xl border border-border bg-secondary/35 px-4 py-6 text-center sm:px-6">
-          <h3 className="font-serif text-lg font-bold">What did you think of this chapter?</h3>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {totalChapterReactions} {totalChapterReactions === 1 ? 'reaction' : 'reactions'}
-          </p>
-          <div className="mx-auto mt-4 grid max-w-2xl grid-cols-3 gap-2 sm:grid-cols-6">
-            {CHAPTER_REACTIONS.map((reaction) => (
-              <button
-                key={reaction.value}
-                type="button"
-                aria-pressed={myChapterReaction === reaction.value}
-                aria-label={`${reaction.label}, ${chapterReactionCounts[reaction.value]} reactions`}
-                disabled={savingChapterReaction}
-                onClick={() => void reactToChapter(reaction.value)}
-                className={`flex min-h-20 flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 transition-colors hover:bg-background/80 disabled:opacity-60 ${myChapterReaction === reaction.value ? 'bg-background text-accent ring-1 ring-accent' : ''}`}
-              >
-                <span className="text-2xl leading-none" aria-hidden="true">{reaction.emoji}</span>
-                <span className="text-xs font-bold">{chapterReactionCounts[reaction.value]}</span>
-                <span className="text-[11px] text-muted-foreground">{reaction.label}</span>
-              </button>
-            ))}
-          </div>
-          {chapterReactionError && <p role="alert" className="mt-3 text-xs text-destructive">{chapterReactionError}</p>}
-        </div>
-      )}
-      <header className={`flex items-start gap-3 ${chapterWide ? 'border-b border-border pb-4' : 'border-b border-border pb-3'}`}>
+      <header className="flex items-start gap-3 border-b border-border pb-3">
         <div className="min-w-0 flex-1">
-          <h3 className={`font-serif font-bold ${chapterWide ? 'text-2xl' : 'text-lg'}`}>{workWide ? 'Comments' : 'Discussion'}</h3>
+          <h3 className="font-serif text-lg font-bold">Discussion</h3>
           {anchorText && <p className="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground">{anchorText}</p>}
         </div>
-        {globalDiscussion && !loading && !error && (
-          <span className="shrink-0 pt-1 text-sm text-muted-foreground">
-            {totalCommentCount} {totalCommentCount === 1 ? 'Comment' : 'Comments'}
-          </span>
-        )}
         {onClose && (
           <button type="button" onClick={onClose} className="flex size-9 shrink-0 items-center justify-center rounded-full hover:bg-muted" aria-label="Close discussion">
             <X className="size-4" />
           </button>
         )}
-        {globalDiscussion && (
-          <div className="flex shrink-0 items-center gap-1 rounded-lg bg-secondary/70 p-1" aria-label="Sort comments">
-            {(['newest', 'oldest'] as const).map((order) => (
-              <button
-                key={order}
-                type="button"
-                aria-pressed={commentOrder === order}
-                onClick={() => setCommentOrder(order)}
-                className={`min-h-8 rounded-md px-3 text-xs font-bold transition-colors ${commentOrder === order ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:text-foreground'}`}
-              >
-                {order === 'newest' ? 'New' : 'Old'}
-              </button>
-            ))}
-          </div>
-        )}
       </header>
-      {globalDiscussion ? (
-        <>
-          {commentComposer}
-          <aside className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-secondary/30 px-3 py-2.5 text-xs text-muted-foreground">
-            <span>By commenting, you agree to follow our community rules.</span>
-            <Link href="/guidelines" className="min-h-8 rounded-full bg-accent px-3 py-1.5 font-bold text-accent-foreground hover:brightness-95">
-              Read rules
-            </Link>
-          </aside>
-          <div className="mt-6">{commentThread}{loadMoreButton}</div>
-        </>
-      ) : (
-        <>
-          <div className="max-h-80 overflow-y-auto py-4">{commentThread}{loadMoreButton}</div>
-          {commentComposer}
-        </>
-      )}
+      <div className="max-h-80 overflow-y-auto py-4">{commentThread}{loadMoreButton}</div>
+      {commentComposer}
     </section>
   )
 }

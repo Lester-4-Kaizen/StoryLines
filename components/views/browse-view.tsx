@@ -4,15 +4,18 @@ import Image from 'next/image'
 import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { Bookmark, BookOpen, Brush, Eye, Heart, LoaderCircle, MessageCircle, MoreHorizontal, Search, UsersRound } from 'lucide-react'
+import { Bookmark, BookOpen, Brush, ChevronDown, Eye, Heart, LoaderCircle, MessageCircle, MoreHorizontal, Search, UsersRound } from 'lucide-react'
 import { EmptyState } from '@/components/shared/empty-state'
+import { InabelPattern } from '@/components/shared/inabel-pattern'
 import { ContentReportMenuItem } from '@/components/shared/content-report-menu-item'
+import { TitleCover } from '@/components/shared/title-cover'
 import { Button } from '@/components/ui/button'
 import { getSupabaseClient } from '@/lib/supabase'
 import { useAppState } from '@/lib/app-state'
 import type { BrowseCreator, BrowsePageData } from '@/lib/browse-data'
 import type { Work } from '@/lib/types'
 import { WorkMoodSelector } from '@/components/shared/work-mood-selector'
+import { SunOrMoon } from '@/components/shared/sun-or-moon'
 import { normalizeWorkLanguage, WORK_GENRES, WORK_LANGUAGES, WORK_MOODS } from '@/lib/work-taxonomy'
 
 type BrowseTab = 'Stories' | 'Comics' | 'Authors'
@@ -30,19 +33,11 @@ function roleLabels(roles: string[]) {
     .map((role) => role === 'writer' ? 'Writer' : 'Artist')
 }
 
-function chipClass(active: boolean) {
-  return `inline-flex min-h-10 shrink-0 items-center rounded-full border px-3 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-    active
-      ? 'border-primary bg-primary text-primary-foreground'
-      : 'border-border bg-card text-foreground hover:border-accent hover:text-accent'
-  }`
-}
-
 function FilterRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-4">
-      <span className="w-20 shrink-0 pt-3 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">{label}</span>
-      <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">{children}</div>
+    <div className="browse-filter-row">
+      <span className="browse-filter-label">{label}</span>
+      <div className="sl-chips">{children}</div>
     </div>
   )
 }
@@ -65,7 +60,7 @@ function AuthorCard({
   const roles = roleLabels(creator.roles)
 
   return (
-    <article className="flex min-w-0 flex-col rounded-2xl border border-border bg-card p-4 shadow-sm transition-shadow hover:shadow-md sm:p-5">
+    <article className="browse-author flex min-w-0 flex-col p-4 sm:p-5">
       <div className="flex items-center gap-3">
         <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-secondary font-serif text-lg font-bold text-accent" aria-hidden="true">
           {creator.displayName.trim().charAt(0).toLocaleUpperCase() || '?'}
@@ -150,13 +145,13 @@ function WorkCard({
   onSave: (workId: string) => void
 }) {
   return (
-    <article className="group relative flex h-full min-w-0 flex-col">
+    <article className="browse-card group">
       {currentUserId !== work.authorId && (
-        <details className="group/actions absolute right-2 top-2 z-10">
-          <summary className="inline-flex size-11 cursor-pointer list-none items-center justify-center rounded-full border border-border bg-card/95 shadow-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring" aria-label={`${work.type === 'comic' ? 'Comic' : 'Story'} actions`}>
+        <details className="browse-card-more group/actions">
+          <summary aria-label={`${work.type === 'comic' ? 'Comic' : 'Story'} actions`}>
             <MoreHorizontal className="size-5" />
           </summary>
-          <div role="menu" aria-label={`${work.type === 'comic' ? 'Comic' : 'Story'} actions`} className="absolute right-0 z-20 mt-1 min-w-48 rounded-xl border border-border bg-card p-1 shadow-lg">
+          <div role="menu" aria-label={`${work.type === 'comic' ? 'Comic' : 'Story'} actions`} className="browse-card-menu absolute right-0 z-20 mt-1 rounded-xl border border-border bg-card p-1 shadow-lg">
             <ContentReportMenuItem
               targetType="work"
               targetId={work.id}
@@ -168,8 +163,8 @@ function WorkCard({
           </div>
         </details>
       )}
-      <Link href={`/works/${work.id}`} className="flex flex-1 flex-col rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">
-        <div className={`relative aspect-[.72] overflow-hidden rounded-2xl ${WORK_COLORS[index % WORK_COLORS.length]}`}>
+      <Link href={`/works/${work.id}`} className="browse-card-link">
+        <div className={`browse-cover ${WORK_COLORS[index % WORK_COLORS.length]}`}>
           {work.coverImageUrl ? (
             <Image
               src={work.coverImageUrl}
@@ -180,29 +175,29 @@ function WorkCard({
               className="object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none"
             />
           ) : (
-            <div className="absolute inset-0 flex items-center justify-center p-5 text-center text-primary-foreground/80" aria-hidden="true">
-              {work.type === 'story' ? <BookOpen className="size-10 opacity-60" /> : <Brush className="size-10 opacity-60" />}
-            </div>
+            <TitleCover title={work.title} authorName={work.authorName ?? 'StoryLines creator'} />
           )}
-          <span className="absolute left-3 top-3 rounded-full bg-background/85 px-2.5 py-1 text-[10px] font-bold text-foreground">
+          <span className="browse-cover-genre">
             {work.genre || (work.type === 'story' ? 'Story' : 'Comic')}
           </span>
         </div>
-        <div className="flex flex-1 flex-col pt-3">
-          <h2 className="truncate font-serif text-base font-bold group-hover:text-accent">{work.title}</h2>
-          <p className="mt-0.5 truncate text-xs text-muted-foreground">ni {work.authorName ?? 'StoryLines creator'}</p>
-          {typeof work.viewCount === 'number' && typeof work.likeCount === 'number' ? (
-            <p className="mt-1 flex items-center gap-3 text-[11px] text-muted-foreground" aria-label={`${work.viewCount.toLocaleString()} views and ${work.likeCount.toLocaleString()} likes`}>
-              <span className="inline-flex items-center gap-1"><Eye className="size-3.5" aria-hidden="true" />{work.viewCount.toLocaleString()}</span>
-              <span className="inline-flex items-center gap-1"><Heart className="size-3.5" aria-hidden="true" />{work.likeCount.toLocaleString()}</span>
+        <div className="browse-card-body">
+          <h2 className="browse-card-title line-clamp-2">{work.title}</h2>
+          <p className="browse-card-author truncate">ni {work.authorName ?? 'StoryLines creator'}</p>
+          <div className="browse-card-stats">
+            {typeof work.viewCount === 'number' && typeof work.likeCount === 'number' ? (
+              <p className="flex items-center gap-2.5" aria-label={`${work.viewCount.toLocaleString()} views and ${work.likeCount.toLocaleString()} likes`}>
+                <span className="inline-flex items-center gap-1"><Eye className="size-3.5" aria-hidden="true" />{work.viewCount.toLocaleString()}</span>
+                <span className="inline-flex items-center gap-1"><Heart className="size-3.5" aria-hidden="true" />{work.likeCount.toLocaleString()}</span>
+              </p>
+            ) : (
+              <p>Views and likes are unavailable until the engagement migration is applied.</p>
+            )}
+            <p className="browse-card-meta">
+              {[work.language, work.status === 'Complete' ? 'Kumpleto' : 'Ongoing'].filter(Boolean).join(' · ')}
             </p>
-          ) : (
-            <p className="mt-1 text-[11px] text-muted-foreground">Views and likes are unavailable until the engagement migration is applied.</p>
-          )}
-          <p className="mt-1 text-[11px] text-muted-foreground">
-            {[work.language, work.status === 'Complete' ? 'Kumpleto' : 'Ongoing'].filter(Boolean).join(' · ')}
-          </p>
-          <p className={`mt-1 line-clamp-1 min-h-4 text-[11px] font-medium ${work.moods?.length ? 'text-accent' : 'invisible'}`}>
+          </div>
+          <p className={`browse-card-moods truncate ${work.moods?.length ? '' : 'invisible'}`}>
             {work.moods?.join(' · ') || '\u00a0'}
           </p>
         </div>
@@ -212,7 +207,7 @@ function WorkCard({
         onClick={() => onSave(work.id)}
         disabled={pending}
         aria-pressed={saved}
-        className="mt-auto inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-border bg-card px-3 text-xs font-bold hover:border-accent hover:text-accent disabled:opacity-60"
+        className="browse-save"
       >
         <Bookmark className={`size-4 ${saved ? 'fill-current' : ''}`} aria-hidden="true" />
         {saved ? 'Saved to library' : 'Save to library'}
@@ -583,34 +578,40 @@ export function BrowseView({ initialData }: { initialData: BrowsePageData }) {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 sm:gap-7">
-      <header>
-        <span className="eyebrow">Mga bukas na pahina</span>
-        <h1 className="mt-2 font-serif text-4xl font-bold text-balance sm:text-5xl">
-          {tab === 'Authors' ? 'Kilalanin ang mga creator.' : 'Tuklasin ang mga kuwento.'}
-        </h1>
-        <p className="mt-2 text-sm leading-6 text-muted-foreground">
-          {tab === 'Authors' ? 'Hanapin ang mga writer at artist na susubaybayan o makakatuwang mo.' : 'Pumili ayon sa genre, wika, o mundong gusto mong pasukin.'}
-        </p>
-      </header>
+    <div className="sl-page flex w-full flex-col gap-6">
+      <section className="sl-hero">
+        <InabelPattern id="sl-hero-inabel" className="sl-hero-pattern" />
+        <header>
+          <span className="home-eyebrow">
+            <SunOrMoon />
+            Mga bukas na pahina
+          </span>
+          <h1 className="font-serif text-balance">
+            {tab === 'Authors' ? 'Kilalanin ang mga creator.' : 'Tuklasin ang mga kuwento.'}
+          </h1>
+          <p>
+            {tab === 'Authors' ? 'Hanapin ang mga writer at artist na susubaybayan o makakatuwang mo.' : 'Pumili ayon sa genre, wika, o mundong gusto mong pasukin.'}
+          </p>
+        </header>
 
-      <form onSubmit={submitSearch} role="search" className="flex min-h-12 w-full max-w-2xl items-center gap-2 rounded-full border border-border bg-card p-1.5 pl-4 shadow-sm focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20">
-        <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <label className="sr-only" htmlFor="browse-search">{tab === 'Authors' ? 'Maghanap ng author' : 'Maghanap ng kuwento o komiks'}</label>
-        <input
-          id="browse-search"
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={tab === 'Authors' ? 'Hanap pangalan, username, o genre...' : 'Hanap pamagat, author, genre, o keyword...'}
-          className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-        />
-        <Button type="submit" className="min-h-11 rounded-full bg-accent px-5 text-accent-foreground hover:bg-accent/90">
-          Hanapin
-        </Button>
-      </form>
+        <form onSubmit={submitSearch} role="search" className="browse-search">
+          <Search className="size-4.5 shrink-0" aria-hidden="true" />
+          <label className="sr-only" htmlFor="browse-search">{tab === 'Authors' ? 'Maghanap ng author' : 'Maghanap ng kuwento o komiks'}</label>
+          <input
+            id="browse-search"
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={tab === 'Authors' ? 'Hanap pangalan, username, o genre...' : 'Hanap pamagat, author, genre, o keyword...'}
+          />
+          <Button type="submit" className="browse-search-button">
+            <Search className="browse-search-button-icon" aria-hidden="true" />
+            Hanapin
+          </Button>
+        </form>
+      </section>
 
-      <div role="tablist" aria-label="Browse categories" onKeyDown={handleTabKeyDown} className="flex gap-5 overflow-x-auto border-b border-border">
+      <div role="tablist" aria-label="Browse categories" onKeyDown={handleTabKeyDown} className="sl-tabs browse-tabs">
         {WORK_TABS.map((item) => (
           <button
             key={item}
@@ -621,7 +622,7 @@ export function BrowseView({ initialData }: { initialData: BrowsePageData }) {
             aria-selected={tab === item}
             tabIndex={tab === item ? 0 : -1}
             onClick={() => selectTab(item)}
-            className={`min-h-11 shrink-0 border-b-2 px-1 text-sm font-bold ${tab === item ? 'border-accent text-accent' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
+            className="sl-tab"
           >
             {item}
           </button>
@@ -636,28 +637,30 @@ export function BrowseView({ initialData }: { initialData: BrowsePageData }) {
           <button type="button" onClick={() => router.refresh()} className="mt-4 min-h-11 rounded-full bg-accent px-4 text-sm font-bold text-accent-foreground">Subukan ulit</button>
         </div>
       ) : tab === 'Authors' ? (
-        <section role="tabpanel" id="browse-panel-authors" aria-labelledby="browse-tab-authors" tabIndex={0} className="flex flex-col gap-5">
-          <div className="flex flex-col gap-4 rounded-2xl border border-border bg-background/60 p-4 sm:p-5">
+        <section role="tabpanel" id="browse-panel-authors" aria-labelledby="browse-tab-authors" tabIndex={0} className="flex flex-col gap-6">
+          <div className="browse-filters">
             <FilterRow label="Creators">
               {CREATOR_FILTERS.map((item) => (
-                <button key={item} type="button" aria-pressed={creatorFilter === item} onClick={() => setCreatorFilter(item)} className={chipClass(creatorFilter === item)}>{item}</button>
+                <button key={item} type="button" aria-pressed={creatorFilter === item} onClick={() => setCreatorFilter(item)} className="sl-chip">{item}</button>
               ))}
             </FilterRow>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
-              <label className="flex min-h-11 items-center gap-2 rounded-full border border-border bg-card px-3 text-xs font-bold">
+            <div className="browse-filter-footer">
+              <label className="sl-select">
                 Language
-                <select value={creatorLanguage} onChange={(event) => setCreatorLanguage(event.target.value)} aria-label="Filter creators by language" className="max-w-32 bg-transparent text-xs outline-none">
+                <select value={creatorLanguage} onChange={(event) => setCreatorLanguage(event.target.value)} aria-label="Filter creators by language">
                   <option value="All">All</option>
                   {creatorLanguages.map((item) => <option key={item} value={item}>{item}</option>)}
                 </select>
+                <ChevronDown aria-hidden="true" />
               </label>
-              <label className="flex min-h-11 items-center gap-2 rounded-full border border-border bg-card px-3 text-xs font-bold">
+              <label className="sl-select sl-sort">
                 Sort
-                <select value={creatorSort} onChange={(event) => setCreatorSort(event.target.value as CreatorSort)} aria-label="Sort creators" className="max-w-36 bg-transparent text-xs outline-none">
+                <select value={creatorSort} onChange={(event) => setCreatorSort(event.target.value as CreatorSort)} aria-label="Sort creators">
                   <option value="followers" disabled={Boolean(initialData.creatorsError)}>Most followed</option>
                   <option value="works" disabled={Boolean(initialData.creatorsError)}>Most works</option>
                   <option value="name">Name A–Z</option>
                 </select>
+                <ChevronDown aria-hidden="true" />
               </label>
             </div>
           </div>
@@ -701,8 +704,45 @@ export function BrowseView({ initialData }: { initialData: BrowsePageData }) {
           )}
         </section>
       ) : (
-        <section role="tabpanel" id={`browse-panel-${tab.toLowerCase()}`} aria-labelledby={`browse-tab-${tab.toLowerCase()}`} tabIndex={0} className="flex flex-col gap-5">
-          <div className="flex flex-col gap-3 rounded-2xl border border-border bg-background/60 p-4 sm:p-5">
+        <section role="tabpanel" id={`browse-panel-${tab.toLowerCase()}`} aria-labelledby={`browse-tab-${tab.toLowerCase()}`} tabIndex={0} className="flex flex-col gap-6">
+          <div className="browse-filters">
+            {/* Phones: Mood, Genre and Language as menus, using the same filters as the chips below */}
+            <div className="browse-filter-menus">
+              <details className="browse-mood-menu">
+                <summary className="sl-select">
+                  Mood
+                  <span className="browse-mood-value">{selectedMoods.length ? selectedMoods.join(', ') : 'All'}</span>
+                  <ChevronDown aria-hidden="true" />
+                </summary>
+                <div className="browse-mood-panel sl-chips" role="group" aria-label="Mood">
+                  {WORK_MOODS.map((item) => (
+                    <button
+                      key={item}
+                      type="button"
+                      aria-pressed={selectedMoods.includes(item)}
+                      onClick={() => setSelectedMoods((current) => current.includes(item) ? current.filter((mood) => mood !== item) : [...current, item])}
+                      className="sl-chip sl-chip-accent"
+                    >
+                      {item}
+                    </button>
+                  ))}
+                </div>
+              </details>
+              <label className="sl-select">
+                Genre
+                <select value={genre} onChange={(event) => setGenre(event.target.value)} aria-label="Genre">
+                  {['All', ...genres].map((item) => <option key={item} value={item}>{item}</option>)}
+                </select>
+                <ChevronDown aria-hidden="true" />
+              </label>
+              <label className="sl-select">
+                Language
+                <select value={language} onChange={(event) => setLanguage(event.target.value)} aria-label="Language">
+                  {['All', ...languages].map((item) => <option key={item} value={item}>{item}</option>)}
+                </select>
+                <ChevronDown aria-hidden="true" />
+              </label>
+            </div>
             <FilterRow label="Mood">
               {WORK_MOODS.map((item) => (
                 <button
@@ -710,7 +750,7 @@ export function BrowseView({ initialData }: { initialData: BrowsePageData }) {
                   type="button"
                   aria-pressed={selectedMoods.includes(item)}
                   onClick={() => setSelectedMoods((current) => current.includes(item) ? current.filter((mood) => mood !== item) : [...current, item])}
-                  className={chipClass(selectedMoods.includes(item))}
+                  className="sl-chip sl-chip-accent"
                 >
                   {item}
                 </button>
@@ -718,32 +758,43 @@ export function BrowseView({ initialData }: { initialData: BrowsePageData }) {
             </FilterRow>
             <FilterRow label="Genre">
               {['All', ...genres].map((item) => (
-                <button key={item} type="button" aria-pressed={genre === item} onClick={() => setGenre(item)} className={chipClass(genre === item)}>{item}</button>
+                <button key={item} type="button" aria-pressed={genre === item} onClick={() => setGenre(item)} className="sl-chip">{item}</button>
               ))}
             </FilterRow>
             <FilterRow label="Language">
               {['All', ...languages].map((item) => (
-                <button key={item} type="button" aria-pressed={language === item} onClick={() => setLanguage(item)} className={chipClass(language === item)}>{item}</button>
+                <button key={item} type="button" aria-pressed={language === item} onClick={() => setLanguage(item)} className="sl-chip">{item}</button>
               ))}
             </FilterRow>
-            <div className="flex flex-col gap-2 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="browse-filter-footer browse-filter-footer-works">
+              {/* Phones: the same status filter as one menu, so it fits beside Sort */}
+              <label className="sl-select browse-status-select">
+                Status
+                <select value={status} onChange={(event) => setStatus(event.target.value as typeof status)} aria-label="Status">
+                  <option value="All">All</option>
+                  <option value="Ongoing">Ongoing</option>
+                  <option value="Complete">Completed</option>
+                </select>
+                <ChevronDown aria-hidden="true" />
+              </label>
               <FilterRow label="Status">
                 {(['All', 'Ongoing', 'Complete'] as const).map((item) => (
-                  <button key={item} type="button" aria-pressed={status === item} onClick={() => setStatus(item)} className={chipClass(status === item)}>{item === 'All' ? 'All' : item === 'Ongoing' ? 'Ongoing' : 'Completed'}</button>
+                  <button key={item} type="button" aria-pressed={status === item} onClick={() => setStatus(item)} className="sl-chip">{item === 'All' ? 'All' : item === 'Ongoing' ? 'Ongoing' : 'Completed'}</button>
                 ))}
               </FilterRow>
-              <label className="flex min-h-11 shrink-0 items-center gap-2 self-start rounded-full border border-border bg-card px-3 text-xs font-bold sm:self-auto">
+              <label className="sl-select sl-sort">
                 Sort
-                <select value={sort} onChange={(event) => setSort(event.target.value as WorkSort)} aria-label="Sort works" className="max-w-36 bg-transparent text-xs outline-none">
+                <select value={sort} onChange={(event) => setSort(event.target.value as WorkSort)} aria-label="Sort works">
                   <option value="newest">Newest</option>
                   <option value="oldest">Oldest</option>
                   <option value="title">Title A–Z</option>
                 </select>
+                <ChevronDown aria-hidden="true" />
               </label>
             </div>
           </div>
           {matchingWorks.length ? (
-            <div className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+            <div className="browse-grid">
               {matchingWorks.map((work, index) => (
                 <WorkCard
                   key={work.id}

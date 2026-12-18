@@ -149,7 +149,7 @@ export function SuspensionAppealPanel() {
       </Panel>
       {confirmOpen && suspension && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--sl-modal-scrim)] p-4"
           onClick={(event) => {
             if (!busy && event.target === event.currentTarget) setConfirmOpen(false)
           }}

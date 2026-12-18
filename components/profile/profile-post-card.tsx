@@ -306,7 +306,7 @@ export function ProfilePostCard({
   return (
     <article
       id={`post-${post.id}`}
-      className="min-w-0 cursor-pointer rounded-2xl border border-border bg-card p-5 shadow-[0_2px_0_rgba(68,45,31,0.05)] sm:p-6"
+      className="profile-card profile-post"
       onClick={(event) => {
         if ((event.target as HTMLElement).closest('button, a, input, textarea, details, form')) return
         setDetailOpen(true)
@@ -322,10 +322,10 @@ export function ProfilePostCard({
       aria-label={`Open post by ${displayName}`}
     >
       <header className="flex items-center gap-3">
-        <ProfileAvatar src={post.authorAvatarUrl} name={displayName} />
+        <ProfileAvatar src={post.authorAvatarUrl} name={displayName} className="profile-face" imageSizes="44px" />
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-sm font-bold">{displayName}</h3>
-          <p className="truncate text-xs text-muted-foreground">@{username} · {timeAgo(post.createdAt)}</p>
+          <h3 className="profile-post-name">{displayName}</h3>
+          <p className="profile-post-meta">@{username} · {timeAgo(post.createdAt)}</p>
         </div>
         {!editing && (isOwnPost || (post.authorId && post.authorId !== currentUserId)) ? (
           <details className="group relative shrink-0">
@@ -400,10 +400,10 @@ export function ProfilePostCard({
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs text-muted-foreground">{editDraft.length}/500</span>
             <div className="flex gap-2">
-              <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-sm font-semibold hover:bg-secondary" disabled={savingEdit} onClick={() => setEditing(false)}>
+              <button type="button" className="pill-btn" disabled={savingEdit} onClick={() => setEditing(false)}>
                 <X className="size-4" /> Cancel
               </button>
-              <button type="submit" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-accent px-3 text-sm font-bold text-accent-foreground disabled:opacity-50" disabled={savingEdit || !editDraft.trim()}>
+              <button type="submit" className="pill-btn pill-btn-primary" disabled={savingEdit || !editDraft.trim()}>
                 <Check className="size-4" /> {savingEdit ? 'Saving…' : 'Save changes'}
               </button>
             </div>
@@ -411,15 +411,15 @@ export function ProfilePostCard({
           {editError && <p role="alert" className="mt-2 text-xs text-destructive">{editError}</p>}
         </form>
       ) : (
-        <p className="mt-5 whitespace-pre-wrap break-words text-sm leading-6" onClick={() => setDetailOpen(true)}>{post.content}</p>
+        <p className="profile-post-text" onClick={() => setDetailOpen(true)}>{post.content}</p>
       )}
       {post.lookingFor.length > 0 && (
         <p className="mt-3 text-xs text-muted-foreground">Looking for: {post.lookingFor.join(', ')}</p>
       )}
       {post.imageUrls.length > 0 && (
-        <div className={`mt-5 grid gap-2.5 ${post.imageUrls.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+        <div className={`mt-3.5 grid gap-2.5 ${post.imageUrls.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
           {post.imageUrls.map((imageUrl, index) => (
-            <button key={`${post.id}-${index}`} type="button" onClick={() => setDetailOpen(true)} aria-label={`Open post image ${index + 1}`} className="relative aspect-[16/7] cursor-zoom-in overflow-hidden rounded-xl bg-secondary">
+            <button key={`${post.id}-${index}`} type="button" onClick={() => setDetailOpen(true)} aria-label={`Open post image ${index + 1}`} className="profile-post-image relative aspect-[16/7] cursor-zoom-in overflow-hidden bg-secondary">
               <Image
                 src={imageUrl}
                 alt={`${displayName}'s post image ${index + 1}`}
@@ -434,49 +434,49 @@ export function ProfilePostCard({
         </div>
       )}
       {post.tags.length > 0 && (
-        <ul className="mt-3 flex flex-wrap gap-2" aria-label="Post tags">
+        <ul className="mt-3.5 flex flex-wrap gap-2" aria-label="Post tags">
           {post.tags.map((tag) => (
-            <li key={tag} className="rounded-full bg-secondary px-2.5 py-1 text-xs text-secondary-foreground">#{tag}</li>
+            <li key={tag} className="profile-tag">#{tag}</li>
           ))}
         </ul>
       )}
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
+      <div className="profile-post-actions">
         <div className="flex flex-wrap gap-1">
           <button
             type="button"
-            className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring ${post.likedByMe ? 'text-accent' : ''}`}
+            className="profile-post-action"
             aria-pressed={post.likedByMe}
             disabled={likePending}
             onClick={() => currentUserId ? void likePost() : onLoginRequired('mag-like')}
           >
-            <Heart className={`size-4 ${post.likedByMe ? 'fill-current' : ''}`} /> Like
+            <Heart /> Like
             <span className="sr-only">, {post.likes} likes</span>
           </button>
           <button
             type="button"
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+            className="profile-post-action"
             aria-expanded={commentsOpen}
             onClick={() => void toggleComments()}
           >
-            <MessageCircle className="size-4" /> Comment
+            <MessageCircle /> Comment
           </button>
           <button
             type="button"
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+            className="profile-post-action"
             onClick={() => setShareOpen(true)}
           >
-            <Share2 className="size-4" /> Share
+            <Share2 /> Share
           </button>
         </div>
         <button
           type="button"
-          className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring ${post.savedByMe ? 'text-accent' : ''}`}
+          className="profile-post-action"
           aria-pressed={post.savedByMe}
           disabled={savePending}
           onClick={() => currentUserId ? void savePost() : onLoginRequired('mag-save')}
         >
-          <Bookmark className={`size-4 ${post.savedByMe ? 'fill-current' : ''}`} /> {post.savedByMe ? 'Saved' : 'Save'}
+          <Bookmark /> {post.savedByMe ? 'Saved' : 'Save'}
         </button>
       </div>
 
@@ -484,7 +484,7 @@ export function ProfilePostCard({
       {deleteError && <p role="alert" className="mt-2 text-xs text-destructive">{deleteError}</p>}
 
       {confirmDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-primary/45 p-4" onClick={(event) => {
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--sl-modal-scrim)] p-4" onClick={(event) => {
           if (event.target === event.currentTarget && !deleting) setConfirmDelete(false)
         }}>
           <section role="dialog" aria-modal="true" aria-labelledby={`delete-profile-post-${post.id}`} className="w-full max-w-sm rounded-2xl border border-border bg-card p-5 shadow-xl">
@@ -492,8 +492,8 @@ export function ProfilePostCard({
             <p className="mt-2 text-sm leading-6 text-muted-foreground">This will permanently remove your post and its comments. You can’t undo this action.</p>
             {deleteError && <p role="alert" className="mt-3 text-sm text-destructive">{deleteError}</p>}
             <div className="mt-5 flex justify-end gap-2">
-              <button type="button" className="min-h-11 rounded-xl border border-border px-4 text-sm font-semibold hover:bg-secondary" onClick={() => setConfirmDelete(false)} disabled={deleting}>Cancel</button>
-              <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-destructive px-4 text-sm font-bold text-destructive-foreground disabled:opacity-50" onClick={() => void deletePost()} disabled={deleting}>
+              <button type="button" className="pill-btn" onClick={() => setConfirmDelete(false)} disabled={deleting}>Cancel</button>
+              <button type="button" className="pill-btn pill-btn-danger" onClick={() => void deletePost()} disabled={deleting}>
                 <Trash2 className="size-4" /> {deleting ? 'Deleting…' : 'Delete post'}
               </button>
             </div>
@@ -538,11 +538,11 @@ export function ProfilePostCard({
               className="min-h-11 min-w-0 flex-1 rounded-full border border-input bg-background px-4 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
             {currentUserId ? (
-              <button type="submit" disabled={commentSending} className="min-h-11 rounded-full bg-accent px-4 text-sm font-bold text-accent-foreground disabled:opacity-60">
+              <button type="submit" disabled={commentSending} className="pill-btn pill-btn-primary">
                 {commentSending ? 'Sending…' : 'Comment'}
               </button>
             ) : (
-              <button type="button" onClick={() => onLoginRequired('mag-comment')} className="min-h-11 rounded-full bg-accent px-4 text-sm font-bold text-accent-foreground">
+              <button type="button" onClick={() => onLoginRequired('mag-comment')} className="pill-btn pill-btn-primary">
                 Log in
               </button>
             )}

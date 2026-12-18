@@ -37,7 +37,9 @@ import {
   VolumeX,
   X,
 } from 'lucide-react'
+import { InabelDiamond } from '@/components/shared/inabel-pattern'
 import { ProfileAvatar } from '@/components/shared/profile-avatar'
+import { SunOrMoon } from '@/components/shared/sun-or-moon'
 import { useAppState } from '@/lib/app-state'
 import { getSupabaseClient } from '@/lib/supabase'
 import { useWorks } from '@/lib/works-store'
@@ -148,9 +150,13 @@ function conversationUpdateDescription(update: ConversationUpdate) {
   }
   return `changed the quick reaction to ${update.preference_value}`
 }
+// The look of a chat nobody has customized. Any color or background picked in
+// "Customize chat" replaces these.
+const DEFAULT_BUBBLE_LOOK = { background: 'var(--sl-terracotta)', foreground: 'var(--sl-on-color)' }
+const DEFAULT_BACKGROUND_LOOK = { background: 'var(--sl-bg)', foreground: 'var(--sl-text)' }
 const CHAT_TEXT_SIZES: { value: ChatTextSize; label: string; className: string }[] = [
   { value: 'small', label: 'Small', className: 'text-xs leading-5' },
-  { value: 'medium', label: 'Medium', className: 'text-sm leading-6' },
+  { value: 'medium', label: 'Medium', className: 'text-[15px] leading-normal' },
   { value: 'large', label: 'Large', className: 'text-base leading-7' },
 ]
 let messageAudioContext: AudioContext | null = null
@@ -1018,10 +1024,23 @@ export function MessagesView() {
         if (remaining <= 24 * 60 * 60 * 1000 * 1.1) return '1d'
         return '1w'
       })()
-  const selectedChatBackground = CHAT_BACKGROUNDS.find((background) => background.value === selectedChatPreferences.chat_background)
-    ?? CHAT_BACKGROUNDS[0]
-  const selectedBubbleColor = BUBBLE_COLORS.find((color) => color.value === selectedChatPreferences.bubble_color)
-    ?? BUBBLE_COLORS[0]
+  // Espresso and Paper are the saved defaults, so the chat's change history tells
+  // whether someone picked them on purpose
+  const wasPicked = (key: ConversationUpdate['preference_key']) => (
+    selectedConversationUpdates.some((update) => update.preference_key === key)
+  )
+  const usesDefaultBackground = selectedChatPreferences.chat_background === DEFAULT_CONVERSATION_PREFERENCES.chat_background
+    && !wasPicked('chat_background')
+  const usesDefaultBubble = selectedChatPreferences.bubble_color === DEFAULT_CONVERSATION_PREFERENCES.bubble_color
+    && !wasPicked('bubble_color')
+  const selectedChatBackground = usesDefaultBackground
+    ? DEFAULT_BACKGROUND_LOOK
+    : CHAT_BACKGROUNDS.find((background) => background.value === selectedChatPreferences.chat_background)
+      ?? CHAT_BACKGROUNDS[0]
+  const selectedBubbleColor = usesDefaultBubble
+    ? DEFAULT_BUBBLE_LOOK
+    : BUBBLE_COLORS.find((color) => color.value === selectedChatPreferences.bubble_color)
+      ?? BUBBLE_COLORS[0]
   const selectedPartnerName = selectedChatPreferences.nickname_partner.trim() || selectedPerson?.name || 'StoryLines member'
   const selectedSelfName = selectedChatPreferences.nickname_self.trim() || 'You'
   const textSizeClass = CHAT_TEXT_SIZES.find((size) => size.value === globalChatPreferences.text_size)?.className
@@ -1700,36 +1719,36 @@ export function MessagesView() {
   }
 
   return (
-    <div className="h-full min-h-0 w-full">
-      <div className={`relative grid h-full min-h-0 w-full grid-cols-1 overflow-hidden bg-card md:grid-cols-[18rem_minmax(0,1fr)] ${infoPanelOpen ? 'lg:grid-cols-[18rem_minmax(0,1fr)_20rem]' : ''}`}>
-        <aside className={`flex min-h-0 min-w-0 flex-col overflow-y-auto border-border md:border-r ${selectedUserId ? 'hidden md:flex' : ''}`} aria-label="Conversations">
-          <div className="sticky top-0 z-10 flex h-16 shrink-0 items-center gap-2 border-b border-border bg-card px-3">
-            <Link href="/" className="flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Back to StoryLines">
+    <div className="messages-page h-full min-h-0 w-full">
+      <div className={`messages-layout relative grid h-full min-h-0 w-full overflow-hidden ${infoPanelOpen ? 'messages-layout-info' : ''}`}>
+        <aside className={`messages-sidebar flex min-h-0 min-w-0 flex-col overflow-y-auto ${selectedUserId ? 'hidden md:flex' : ''}`} aria-label="Conversations">
+          <div className="messages-sidebar-head">
+            <div className="banig-strip" aria-hidden="true" />
+            <Link href="/" className="round-btn" aria-label="Back to StoryLines">
               <ArrowLeft className="size-5" />
             </Link>
             <div className="min-w-0">
               <p className="eyebrow">Your inbox</p>
-              <h1 className="truncate font-serif text-lg font-bold leading-5">My Messages</h1>
+              <h1>My Messages</h1>
             </div>
             <button
               type="button"
               onClick={() => { setNewMessageSearch(''); setNewMessageOpen(true) }}
-              className="ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-accent px-3.5 text-xs font-bold text-accent-foreground hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="pill-btn pill-btn-primary ml-auto"
             >
               <PenLine className="size-4" /> New
             </button>
           </div>
           {(filter === 'all' || filter === 'unread' || filter === 'requests' || filter === 'archived' || filter === 'restricted') && (
-            <div className="flex h-13 shrink-0 items-center gap-2 border-b border-border bg-card px-3">
+            <div className="messages-filters">
               <label htmlFor="inbox-search" className="sr-only">Search chats</label>
-              <div className="flex min-w-0 flex-1 items-center gap-2 rounded-full border border-input bg-background px-3">
-                <Search className="size-4 shrink-0 text-muted-foreground" />
+              <div className="search-pill">
+                <Search aria-hidden="true" />
                 <input
                   id="inbox-search"
                   value={inboxSearchQuery}
                   onChange={(event) => setInboxSearchQuery(event.target.value)}
                   placeholder="Search chats"
-                  className="min-h-10 min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
                 />
                 {inboxSearchQuery && (
                   <button type="button" onClick={() => setInboxSearchQuery('')} className="flex size-8 items-center justify-center rounded-full hover:bg-muted" aria-label="Clear chat search">
@@ -1738,6 +1757,7 @@ export function MessagesView() {
                 )}
               </div>
               <label htmlFor="message-filter" className="sr-only">Filter messages</label>
+              <span className="select-pill">
               <select
                 id="message-filter"
                 value={filter}
@@ -1746,7 +1766,6 @@ export function MessagesView() {
                   if (nextFilter === 'all' || nextFilter === 'unread' || nextFilter === 'requests'
                     || nextFilter === 'archived' || nextFilter === 'restricted') setFilter(nextFilter)
                 }}
-                className="min-h-10 shrink-0 rounded-full border border-border bg-card px-3 text-xs font-bold text-foreground"
               >
                 <option value="all">All</option>
                 <option value="unread">Unread ({unreadMessageCount})</option>
@@ -1754,6 +1773,8 @@ export function MessagesView() {
                 <option value="archived">Archived</option>
                 <option value="restricted">Restricted</option>
               </select>
+              <ChevronDown aria-hidden="true" />
+              </span>
             </div>
           )}
           {loading ? (
@@ -1775,10 +1796,10 @@ export function MessagesView() {
                       </div>
                       <p className="break-words rounded-xl bg-muted px-3 py-2 text-sm leading-5">{request.content}</p>
                       <div className="grid grid-cols-2 gap-2">
-                        <button type="button" onClick={() => { setSelectedUserId(request.sender_id); router.replace(`/messages?user=${encodeURIComponent(request.sender_id)}`, { scroll: false }) }} className="inline-flex min-h-11 items-center justify-center rounded-full bg-accent px-3 text-xs font-bold text-accent-foreground">
+                        <button type="button" onClick={() => { setSelectedUserId(request.sender_id); router.replace(`/messages?user=${encodeURIComponent(request.sender_id)}`, { scroll: false }) }} className="pill-btn pill-btn-primary">
                           View request
                         </button>
-                        <button type="button" onClick={() => void respondToMessageRequest(request, 'decline')} disabled={requestActionLoading === request.id} className="inline-flex min-h-11 items-center justify-center rounded-full border border-border px-3 text-xs font-bold disabled:opacity-50">
+                        <button type="button" onClick={() => void respondToMessageRequest(request, 'decline')} disabled={requestActionLoading === request.id} className="pill-btn">
                           {requestActionLoading === request.id ? 'Working…' : 'Delete / Reject'}
                         </button>
                       </div>
@@ -1808,7 +1829,7 @@ export function MessagesView() {
                           <p className="truncate text-sm font-bold">{person.name}</p>
                           <p className="truncate text-xs text-muted-foreground">@{person.username}</p>
                         </div>
-                        <button type="button" onClick={() => void setAccountControl(control.account_id, 'none')} disabled={updatingConversation === control.account_id} className="min-h-10 shrink-0 rounded-full border border-border px-3 text-xs font-bold hover:border-accent hover:text-accent disabled:opacity-50">
+                        <button type="button" onClick={() => void setAccountControl(control.account_id, 'none')} disabled={updatingConversation === control.account_id} className="pill-btn">
                           Unrestrict
                         </button>
                       </li>
@@ -1824,7 +1845,7 @@ export function MessagesView() {
                           <p className="truncate text-sm font-bold">{person.name}</p>
                           <p className="truncate text-xs text-muted-foreground">Hidden message request</p>
                         </div>
-                        <button type="button" onClick={() => { setSelectedUserId(request.sender_id); router.replace(`/messages?user=${encodeURIComponent(request.sender_id)}`, { scroll: false }) }} className="min-h-10 shrink-0 rounded-full border border-border px-3 text-xs font-bold hover:border-accent hover:text-accent">
+                        <button type="button" onClick={() => { setSelectedUserId(request.sender_id); router.replace(`/messages?user=${encodeURIComponent(request.sender_id)}`, { scroll: false }) }} className="pill-btn">
                           View
                         </button>
                       </li>
@@ -1836,7 +1857,7 @@ export function MessagesView() {
               )
             })()
           ) : filteredConversations.length ? (
-            <ul className="divide-y divide-border">
+            <ul className="chat-list">
               {filteredConversations.map((conversation) => {
                 const person = people.get(conversation.partnerId)
                 if (!person) return null
@@ -1862,7 +1883,7 @@ export function MessagesView() {
                       event.preventDefault()
                       setConversationMenuFor(person.id)
                     }}
-                    className={`group relative flex min-h-16 items-center gap-1 px-3 ${selectedUserId === person.id ? 'bg-secondary' : 'bg-card hover:bg-muted'}`}
+                    className={`chat-list-row group relative ${selectedUserId === person.id ? 'chat-list-row-active' : ''}`}
                   >
                     <button type="button" onClick={() => {
                       if (longPressTriggeredRef.current) {
@@ -1870,57 +1891,61 @@ export function MessagesView() {
                         return
                       }
                       selectConversation(person.id)
-                    }} className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2 text-left">
-                      <ProfileAvatar src={person.avatarUrl} name={personDisplayName} />
+                    }} className="chat-list-button">
+                      <ProfileAvatar src={person.avatarUrl} name={personDisplayName} className="size-12" imageSizes="48px" />
                       <span className="min-w-0 flex-1">
-                        <span className={`block truncate text-sm ${conversation.unread ? 'font-extrabold' : 'font-bold'}`}>{personDisplayName}</span>
-                        <span className={`block truncate text-xs ${conversation.unread ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}>{conversation.latest.sender_id === currentUserId ? 'You: ' : ''}{conversation.latest.work_id ? 'Shared a work' : conversation.latest.content}</span>
+                        <span className={`chat-list-name ${conversation.unread ? 'font-extrabold' : 'font-bold'}`}>{personDisplayName}</span>
+                        <span className={`chat-list-preview ${conversation.unread ? 'chat-list-preview-unread' : ''}`}>{conversation.latest.sender_id === currentUserId ? 'You: ' : ''}{conversation.latest.work_id ? 'Shared a work' : conversation.latest.content}</span>
                       </span>
-                      <time dateTime={conversation.latest.created_at} className="shrink-0 text-[10px] text-muted-foreground">{conversationTimeLabel(conversation.latest.created_at)}</time>
+                      <span className="chat-list-meta">
+                      <time dateTime={conversation.latest.created_at}>{conversationTimeLabel(conversation.latest.created_at)}</time>
+                      <span className="chat-list-flags">
                       {isMuteActive(mutedConversations.get(person.id)) && <BellOff className="size-4 shrink-0 text-muted-foreground" aria-label="Muted conversation" />}
                       {conversation.pinned && <Pin className="size-4 shrink-0 text-accent" aria-label="Pinned conversation" />}
-                      {conversation.unread > 0 && conversation.status === 'active' && <span className="size-2 shrink-0 rounded-full bg-accent" aria-label={`${conversation.unread} unread messages`} />}
+                      {conversation.unread > 0 && conversation.status === 'active' && <span className="size-2.5 shrink-0 rounded-full bg-accent" aria-label={`${conversation.unread} unread messages`} />}
+                      </span>
+                      </span>
                     </button>
-                    <div className="relative shrink-0">
+                    <div className="chat-list-more relative shrink-0">
                       <button type="button" onClick={() => setConversationMenuFor((current) => current === person.id ? null : person.id)} disabled={updatingConversation === person.id} className="flex size-11 items-center justify-center rounded-full text-muted-foreground hover:bg-background focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100" aria-label={`More options for conversation with ${personDisplayName}`} aria-expanded={conversationMenuFor === person.id}>
                         <MoreVertical className="size-5" />
                       </button>
                       {conversationMenuFor === person.id && (
                         <div className="absolute right-0 top-full z-20 mt-1 min-w-64 rounded-xl border border-border bg-card p-2 shadow-lg">
                           {conversation.status === 'archived' ? (
-                            <button type="button" onClick={() => void updateConversationStatus(person.id, 'active')} className="flex min-h-12 w-full items-center gap-3 rounded-lg px-4 text-left text-base font-semibold hover:bg-muted">
+                            <button type="button" onClick={() => void updateConversationStatus(person.id, 'active')} className="menu-row hover:bg-muted">
                               <Archive className="size-5 shrink-0" /> Unarchive conversation
                             </button>
                           ) : (
-                            <button type="button" onClick={() => { setConfirmation({ kind: 'conversation', partnerId: person.id, status: 'archived' }); setConversationMenuFor(null) }} className="flex min-h-12 w-full items-center gap-3 rounded-lg px-4 text-left text-base font-semibold hover:bg-muted">
+                            <button type="button" onClick={() => { setConfirmation({ kind: 'conversation', partnerId: person.id, status: 'archived' }); setConversationMenuFor(null) }} className="menu-row hover:bg-muted">
                               <Archive className="size-5 shrink-0" /> Archive conversation
                             </button>
                           )}
-                          <button type="button" onClick={() => { void saveConversationPreference(person.id, 'pinned', !conversation.pinned); setConversationMenuFor(null) }} className="flex min-h-12 w-full items-center gap-3 rounded-lg px-4 text-left text-base font-semibold hover:bg-muted">
+                          <button type="button" onClick={() => { void saveConversationPreference(person.id, 'pinned', !conversation.pinned); setConversationMenuFor(null) }} className="menu-row hover:bg-muted">
                             <Pin className="size-5 shrink-0" />{conversation.pinned ? 'Unpin conversation' : 'Pin to top'}
                           </button>
-                          <button type="button" onClick={() => { void markConversationUnread(person.id); setConversationMenuFor(null) }} className="flex min-h-12 w-full items-center gap-3 rounded-lg px-4 text-left text-base font-semibold hover:bg-muted">
+                          <button type="button" onClick={() => { void markConversationUnread(person.id); setConversationMenuFor(null) }} className="menu-row hover:bg-muted">
                             <MailOpen className="size-5 shrink-0" /> Mark as unread
                           </button>
                           {accountControls.some((control) => control.account_id === person.id && control.status === 'restricted') ? (
-                            <button type="button" onClick={() => { void setAccountControl(person.id, 'none'); setConversationMenuFor(null) }} disabled={updatingConversation === person.id} className="flex min-h-12 w-full items-center gap-3 rounded-lg px-4 text-left text-base font-semibold hover:bg-muted disabled:opacity-50">
+                            <button type="button" onClick={() => { void setAccountControl(person.id, 'none'); setConversationMenuFor(null) }} disabled={updatingConversation === person.id} className="menu-row hover:bg-muted disabled:opacity-50">
                               <Shield className="size-5 shrink-0" /> Unrestrict account
                             </button>
                           ) : (
-                            <button type="button" onClick={() => { void setAccountControl(person.id, 'restricted'); setConversationMenuFor(null) }} disabled={updatingConversation === person.id} className="flex min-h-12 w-full items-center gap-3 rounded-lg px-4 text-left text-base font-semibold hover:bg-muted disabled:opacity-50">
+                            <button type="button" onClick={() => { void setAccountControl(person.id, 'restricted'); setConversationMenuFor(null) }} disabled={updatingConversation === person.id} className="menu-row hover:bg-muted disabled:opacity-50">
                               <Shield className="size-5 shrink-0" /> Restrict account
                             </button>
                           )}
                           {accountControls.some((control) => control.account_id === person.id && control.status === 'blocked') ? (
-                            <button type="button" onClick={() => { void setAccountControl(person.id, 'none'); setConversationMenuFor(null) }} disabled={updatingConversation === person.id} className="flex min-h-12 w-full items-center gap-3 rounded-lg px-4 text-left text-base font-semibold hover:bg-muted disabled:opacity-50">
+                            <button type="button" onClick={() => { void setAccountControl(person.id, 'none'); setConversationMenuFor(null) }} disabled={updatingConversation === person.id} className="menu-row hover:bg-muted disabled:opacity-50">
                               <Ban className="size-5 shrink-0" /> Unblock account
                             </button>
                           ) : (
-                            <button type="button" onClick={() => { setConfirmation({ kind: 'account', accountId: person.id, status: 'blocked' }); setConversationMenuFor(null) }} disabled={updatingConversation === person.id} className="flex min-h-12 w-full items-center gap-3 rounded-lg px-4 text-left text-base font-semibold text-destructive hover:bg-muted disabled:opacity-50">
+                            <button type="button" onClick={() => { setConfirmation({ kind: 'account', accountId: person.id, status: 'blocked' }); setConversationMenuFor(null) }} disabled={updatingConversation === person.id} className="menu-row text-destructive hover:bg-muted disabled:opacity-50">
                               <Ban className="size-5 shrink-0" /> Block account
                             </button>
                           )}
-                          <button type="button" onClick={() => { setConfirmation({ kind: 'conversation', partnerId: person.id, status: 'deleted' }); setConversationMenuFor(null) }} className="flex min-h-12 w-full items-center gap-3 rounded-lg px-4 text-left text-base font-semibold text-destructive hover:bg-muted">
+                          <button type="button" onClick={() => { setConfirmation({ kind: 'conversation', partnerId: person.id, status: 'deleted' }); setConversationMenuFor(null) }} className="menu-row text-destructive hover:bg-muted">
                             <Trash2 className="size-5 shrink-0" /> Delete conversation
                           </button>
                         </div>
@@ -1937,7 +1962,7 @@ export function MessagesView() {
                 : filter === 'unread' ? 'No unread messages' : filter === 'archived' ? 'No archived conversations' : 'Your messages will appear here'}</h2>
               {filter === 'all' && !inboxSearchQuery.trim() && <>
                 <p className="mt-2 text-sm leading-6 text-muted-foreground">Start a conversation from a creator’s profile to connect with the people behind the stories.</p>
-                <button type="button" onClick={() => router.push('/browse')} className="mt-3 min-h-11 rounded-full bg-accent px-4 text-sm font-bold text-accent-foreground">Find creators</button>
+                <button type="button" onClick={() => router.push('/browse')} className="pill-btn pill-btn-primary mt-3">Find creators</button>
               </>}
             </div>
           )}
@@ -1950,47 +1975,47 @@ export function MessagesView() {
           )}
         </aside>
 
-        <section className={`flex min-h-0 min-w-0 flex-col ${selectedUserId ? '' : 'hidden md:flex'}`} aria-label="Message conversation">
+        <section className={`messages-main flex min-h-0 min-w-0 flex-col ${selectedUserId ? '' : 'hidden md:flex'}`} aria-label="Message conversation">
           {selectedUserId && selectedPerson ? (
             <>
-              <header className="flex min-h-16 shrink-0 items-center gap-3 border-b border-border bg-secondary px-4 py-3">
-                <button type="button" onClick={() => { setSelectedUserId(null); router.replace('/messages', { scroll: false }) }} className="flex size-11 items-center justify-center rounded-full hover:bg-muted md:hidden" aria-label="Back to messages"><ArrowLeft className="size-5" /></button>
-                <Link href={`/profile/${encodeURIComponent(selectedPerson.id)}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left hover:opacity-80" aria-label={`View ${selectedPartnerName}'s profile`}>
-                  <ProfileAvatar src={selectedPerson.avatarUrl} name={selectedPartnerName} />
+              <header className="chat-header">
+                <button type="button" onClick={() => { setSelectedUserId(null); router.replace('/messages', { scroll: false }) }} className="chat-header-btn md:hidden" aria-label="Back to messages"><ArrowLeft className="size-5" /></button>
+                <Link href={`/profile/${encodeURIComponent(selectedPerson.id)}`} className="chat-header-person" aria-label={`View ${selectedPartnerName}'s profile`}>
+                  <ProfileAvatar src={selectedPerson.avatarUrl} name={selectedPartnerName} className="size-11" imageSizes="44px" />
                   <span className="min-w-0">
-                    <span className="block truncate text-sm font-bold">{selectedPartnerName}</span>
-                    <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <span className="block truncate text-base font-bold leading-6">{selectedPartnerName}</span>
+                    <span className="flex items-center gap-1 text-[13px] leading-5 text-muted-foreground">
                       <span>@{selectedPerson.username}</span>
                       <span aria-hidden="true">·</span>
                       <span className="inline-flex items-center gap-1">
-                        <span className={`size-1.5 rounded-full ${partnerOnline ? 'bg-green-500' : 'bg-muted-foreground/50'}`} />
+                        <span className={`chat-status-dot ${partnerOnline ? 'chat-status-online' : ''}`} />
                         {partnerOnline ? 'Active now' : 'Offline'}
                       </span>
                     </span>
                     {selectedChatPreferences.nickname_self.trim() && (
-                      <span className="block truncate text-[10px] text-muted-foreground">You as {selectedSelfName}</span>
+                      <span className="block truncate text-xs text-muted-foreground">You as {selectedSelfName}</span>
                     )}
                   </span>
                 </Link>
-                <button type="button" onClick={() => { setConversationSearchOpen((open) => !open); setSearchQuery('') }} className="hidden size-11 shrink-0 items-center justify-center rounded-full text-foreground hover:bg-background/70 lg:inline-flex" aria-label={conversationSearchOpen ? 'Close search' : 'Search conversation'} aria-expanded={conversationSearchOpen}>
+                <button type="button" onClick={() => { setConversationSearchOpen((open) => !open); setSearchQuery('') }} className="chat-header-btn chat-header-search" aria-label={conversationSearchOpen ? 'Close search' : 'Search conversation'} aria-expanded={conversationSearchOpen}>
                   <Search className="size-5" />
                 </button>
-                <button type="button" onClick={() => setInfoPanelOpen((open) => !open)} className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-foreground hover:bg-background/70" aria-label={infoPanelOpen ? 'Close conversation info' : 'Open conversation info'} aria-expanded={infoPanelOpen}>
+                <button type="button" onClick={() => setInfoPanelOpen((open) => !open)} className="chat-header-btn" aria-label={infoPanelOpen ? 'Close conversation info' : 'Open conversation info'} aria-expanded={infoPanelOpen}>
                   {infoPanelOpen ? <X className="size-5" /> : <Info className="size-5" />}
                 </button>
               </header>
               {conversationSearchOpen && (
-                <div className="border-b border-border bg-secondary px-4 py-2">
+                <div className="chat-search">
                   <label htmlFor="conversation-search" className="sr-only">Search this conversation</label>
-                  <div className="flex items-center gap-2 rounded-xl border border-input bg-background px-3">
-                    <Search className="size-4 shrink-0 text-muted-foreground" />
-                    <input id="conversation-search" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search messages" className="min-h-10 min-w-0 flex-1 bg-transparent text-sm outline-none" />
-                    <button type="button" onClick={() => { setConversationSearchOpen(false); setSearchQuery('') }} className="flex size-8 items-center justify-center rounded-full hover:bg-muted" aria-label="Close search"><X className="size-4" /></button>
+                  <div className="search-pill">
+                    <Search aria-hidden="true" />
+                    <input id="conversation-search" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search messages" />
+                    <button type="button" onClick={() => { setConversationSearchOpen(false); setSearchQuery('') }} className="search-pill-close" aria-label="Close search"><X className="size-4" /></button>
                   </div>
                 </div>
               )}
               <div
-                className={`chat-message-list min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 sm:p-6 ${globalChatPreferences.reduce_motion ? 'chat-reduce-motion' : ''}`}
+                className={`chat-message-list min-h-0 flex-1 overflow-y-auto overscroll-contain ${usesDefaultBackground ? 'chat-default-background' : ''} ${globalChatPreferences.reduce_motion ? 'chat-reduce-motion' : ''}`}
                 style={{ backgroundColor: selectedChatBackground.background, color: selectedChatBackground.foreground }}
                 aria-live="polite"
               >
@@ -2007,7 +2032,7 @@ export function MessagesView() {
                     return (
                       <Fragment key={`update-${entry.id}`}>
                         {showDateSeparator && (
-                          <div className="my-5 flex items-center gap-3" role="separator" aria-label={messageDateLabel(entryDate)}>
+                          <div className="chat-date" role="separator" aria-label={messageDateLabel(entryDate)}>
                             <span className="h-px flex-1 bg-border" />
                             <time dateTime={entryDate.toISOString()} className="rounded-full bg-card px-3 py-1 text-xs font-semibold text-muted-foreground">
                               {messageDateLabel(entryDate)}
@@ -2015,7 +2040,7 @@ export function MessagesView() {
                             <span className="h-px flex-1 bg-border" />
                           </div>
                         )}
-                        <div className="mx-auto flex w-fit max-w-full items-center gap-3 rounded-2xl border border-border bg-card/90 px-4 py-2.5 text-center text-xs leading-5 shadow-sm" role="status">
+                        <div className="mx-auto flex w-fit max-w-full items-center gap-3 rounded-2xl border border-border bg-card px-4 py-2.5 text-card-foreground text-center text-xs leading-5 shadow-sm" role="status">
                           <span className="min-w-0">
                             <span className="font-bold">{actor}</span> {conversationUpdateDescription(entry.update)}.
                             <time dateTime={entryDate.toISOString()} className="ml-2 whitespace-nowrap text-muted-foreground">
@@ -2051,7 +2076,7 @@ export function MessagesView() {
                   return (
                     <Fragment key={message.id}>
                     {showDateSeparator && (
-                      <div className="my-5 flex items-center gap-3" role="separator" aria-label={messageDateLabel(messageDate)}>
+                      <div className="chat-date" role="separator" aria-label={messageDateLabel(messageDate)}>
                         <span className="h-px flex-1 bg-border" />
                         <time dateTime={messageDate.toISOString()} className="rounded-full bg-card px-3 py-1 text-xs font-semibold text-muted-foreground">
                           {messageDateLabel(messageDate)}
@@ -2059,18 +2084,18 @@ export function MessagesView() {
                         <span className="h-px flex-1 bg-border" />
                       </div>
                     )}
-                    <div className={`group flex items-end gap-2 ${isMine ? 'justify-end' : 'justify-start'}`}>
-                      <div className={`flex max-w-[min(82%,38rem)] flex-col ${isMine ? 'items-end' : 'items-start'}`}>
+                    <div className={`chat-row group flex items-end ${startsSenderGroup ? 'chat-row-first' : ''} ${isMine ? 'chat-row-sent justify-end' : 'justify-start'}`}>
+                      <div className={`flex min-w-0 max-w-full flex-col ${isMine ? 'items-end' : 'items-start'}`}>
                         {startsSenderGroup && (
-                          <div className={`mb-1 flex items-center gap-2 px-1 text-[11px] text-muted-foreground ${isMine ? 'justify-end' : ''}`}>
-                            {!isMine && <ProfileAvatar src={selectedPerson.avatarUrl} name={selectedPartnerName} className="size-7" imageSizes="28px" />}
+                          <div className={`chat-sender ${isMine ? 'justify-end' : ''}`}>
+                            {!isMine && <ProfileAvatar src={selectedPerson.avatarUrl} name={selectedPartnerName} className="size-6" imageSizes="24px" />}
                             <time dateTime={message.created_at}>{new Date(message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
                             <span>{sender}</span>
-                            {isMine && <ProfileAvatar src={people.get(currentUserId ?? '')?.avatarUrl} name={selectedSelfName} className="size-7" imageSizes="28px" />}
+                            {isMine && <ProfileAvatar src={people.get(currentUserId ?? '')?.avatarUrl} name={selectedSelfName} className="size-6" imageSizes="24px" />}
                           </div>
                         )}
-                        <div ref={showActions || reactionPickerFor === message.id ? activeMessageRef : null} className={`flex items-center gap-1 ${isMine ? 'flex-row-reverse' : ''}`}>
-                          <div className="relative max-w-full">
+                        <div ref={showActions || reactionPickerFor === message.id ? activeMessageRef : null} className={`relative flex items-center gap-1 ${isMine ? 'flex-row-reverse' : ''}`}>
+                          <div className="chat-bubble-wrap relative">
                             <div
                               role={message.is_deleted ? undefined : 'button'}
                               tabIndex={message.is_deleted ? undefined : 0}
@@ -2097,7 +2122,7 @@ export function MessagesView() {
                                 }
                               }}
                               aria-label={message.is_deleted ? 'This message was deleted' : 'Message. Tap for actions or press and hold to react.'}
-                              className={`w-fit max-w-full overflow-hidden rounded-2xl px-4 py-2.5 shadow-sm ${message.is_deleted ? 'border border-border bg-muted italic text-muted-foreground' : `cursor-pointer focus-visible:outline-2 focus-visible:outline-ring ${isMine ? 'rounded-br-md' : 'rounded-bl-md bg-card text-card-foreground'} ${globalChatPreferences.high_contrast ? 'border-2 border-foreground' : ''}`}`}
+                              className={`chat-bubble ${isMine ? 'chat-bubble-sent' : 'chat-bubble-received'} ${message.is_deleted ? 'chat-bubble-deleted' : `cursor-pointer ${globalChatPreferences.high_contrast ? 'chat-bubble-contrast' : ''}`}`}
                               style={message.is_deleted ? undefined : isMine ? {
                                 backgroundColor: selectedBubbleColor.background,
                                 color: selectedBubbleColor.foreground,
@@ -2105,11 +2130,11 @@ export function MessagesView() {
                             >
                               {reply && (
                                 <div
-                                  className={`mb-2 border-l-2 pl-2 text-xs ${isMine ? 'border-primary-foreground/50' : 'border-accent text-muted-foreground'}`}
-                                  style={isMine ? { color: selectedBubbleColor.foreground, opacity: 0.8 } : undefined}
+                                  className="chat-quote"
+                                  style={isMine ? { color: selectedBubbleColor.foreground } : undefined}
                                 >
-                                  <p className="font-semibold">{reply.sender_id === currentUserId ? selectedSelfName : selectedPartnerName}</p>
-                                  <p className="line-clamp-2">{reply.is_deleted ? 'This message was deleted' : reply.content}</p>
+                                  <p className="chat-quote-name">{reply.sender_id === currentUserId ? selectedSelfName : selectedPartnerName}</p>
+                                  <p className="chat-quote-text line-clamp-2">{reply.is_deleted ? 'This message was deleted' : reply.content}</p>
                                 </div>
                               )}
                               <p className={`whitespace-pre-wrap break-words ${message.is_deleted ? 'text-xs' : textSizeClass}`}>{message.is_deleted ? 'This message was deleted' : message.content}</p>
@@ -2134,7 +2159,7 @@ export function MessagesView() {
                                 </Link>
                               )}
                               {isMine && !message.is_deleted && message.read_at && (
-                                <p className="mt-1 flex items-center justify-end gap-1 text-[10px]" style={{ color: selectedBubbleColor.foreground, opacity: 0.75 }}><Check className="size-3" /> Seen</p>
+                                <p className="chat-seen" style={{ color: selectedBubbleColor.foreground }}><Check className="size-3" /> Seen</p>
                               )}
                             </div>
                             {!message.is_deleted && reactionPickerFor === message.id && (
@@ -2147,7 +2172,7 @@ export function MessagesView() {
                               </div>
                             )}
                           </div>
-                          <div className={`flex items-center gap-1 transition-opacity duration-150 ${showActions ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100'}`}>
+                          <div className={`chat-actions flex items-center gap-1 transition-opacity duration-150 ${showActions ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100'}`}>
                             <button type="button" onClick={() => void reactToMessage(message, selectedChatPreferences.quick_reaction)} className="emoji-glyph inline-flex size-8 items-center justify-center rounded-full text-lg hover:bg-muted" aria-label={`React with ${selectedChatPreferences.quick_reaction}`}>
                               {selectedChatPreferences.quick_reaction}
                             </button>
@@ -2177,7 +2202,7 @@ export function MessagesView() {
                           </div>
                         </div>
                         {!message.is_deleted && !!message.reactions?.length && (
-                          <div className={`relative z-[1] -mt-2 flex flex-wrap gap-1 ${isMine ? 'self-end mr-2 justify-end' : 'self-start ml-2 justify-start'}`}>
+                          <div className={`chat-reactions ${isMine ? 'self-end justify-end' : 'self-start justify-start'}`}>
                             {message.reactions.map((reaction) => (
                               <button
                                 key={reaction.emoji}
@@ -2185,14 +2210,9 @@ export function MessagesView() {
                                 onClick={() => void reactToMessage(message, reaction.emoji)}
                                 aria-pressed={reaction.reactedByMe}
                                 aria-label={`${reaction.emoji}, ${reaction.count} ${reaction.count === 1 ? 'reaction' : 'reactions'}`}
-                                className={`emoji-glyph inline-flex min-h-6 items-center gap-1 rounded-full border px-1.5 text-sm leading-none shadow-sm ${
-                                  isMine
-                                    ? 'border-primary'
-                                    : 'border-border bg-card text-card-foreground'
-                                } ${reaction.reactedByMe ? 'ring-1 ring-accent' : ''}`}
-                                style={isMine ? { backgroundColor: selectedBubbleColor.background, color: selectedBubbleColor.foreground } : undefined}
+                                className={`emoji-glyph chat-reaction ${reaction.reactedByMe ? 'chat-reaction-mine' : ''}`}
                               >
-                                <span>{reaction.emoji}</span>{reaction.count > 1 && <span className="font-sans text-[10px]">{reaction.count}</span>}
+                                <span>{reaction.emoji}</span>{reaction.count > 1 && <span className="font-sans text-xs">{reaction.count}</span>}
                               </button>
                             ))}
                           </div>
@@ -2201,9 +2221,9 @@ export function MessagesView() {
                     </div>
                     </Fragment>
                   )
-                }) : <p className="mt-10 text-center text-sm text-muted-foreground">{searchQuery ? 'No messages match your search.' : `Start the conversation with ${selectedPartnerName}.`}</p>}
+                }) : <p className="chat-start">{!searchQuery && <SunOrMoon />}{searchQuery ? 'No messages match your search.' : `Start the conversation with ${selectedPartnerName}.`}</p>}
                 {searchQuery && displayedThreadMessages.length === 0 && timelineEntries.length > 0 && (
-                  <p className="mt-5 text-center text-sm text-muted-foreground">No messages match your search.</p>
+                  <p className="chat-start">No messages match your search.</p>
                 )}
                 {selectedPendingRequest && (
                   <div className="mx-auto mt-5 w-full max-w-xl rounded-2xl border border-border bg-card p-4 shadow-sm">
@@ -2221,32 +2241,32 @@ export function MessagesView() {
                 <div ref={messagesEndRef} />
               </div>
               {messageAccessLoading ? (
-                <div className="border-t border-border bg-card p-4 text-center text-sm text-muted-foreground" aria-live="polite">Checking message permissions…</div>
+                <div className="chat-notice" aria-live="polite">Checking message permissions…</div>
               ) : !messageAccess ? (
-                <div className="border-t border-border bg-card p-4 text-center text-sm text-muted-foreground">Message permissions are unavailable. Try again after the connection is restored.</div>
+                <div className="chat-notice">Message permissions are unavailable. Try again after the connection is restored.</div>
               ) : messageAccess.account_blocked ? (
-                <div className="border-t border-border bg-card p-4 text-center text-sm text-muted-foreground">Messaging is unavailable because one of these accounts has blocked the other.</div>
+                <div className="chat-notice">Messaging is unavailable because one of these accounts has blocked the other.</div>
               ) : selectedPendingRequest && selectedPendingRequest.recipient_id === currentUserId ? (
-                <div className="grid grid-cols-2 gap-3 border-t border-border bg-card p-3 sm:p-4">
+                <div className="chat-composer grid grid-cols-2 gap-3">
                   {selectedAccountControl?.status === 'restricted' ? (
-                    <button type="button" onClick={() => void setAccountControl(selectedPerson.id, 'none')} disabled={updatingConversation === selectedPerson.id} className="inline-flex min-h-11 items-center justify-center rounded-full bg-accent px-4 text-sm font-bold text-accent-foreground disabled:opacity-50">
+                    <button type="button" onClick={() => void setAccountControl(selectedPerson.id, 'none')} disabled={updatingConversation === selectedPerson.id} className="pill-btn pill-btn-primary">
                       {updatingConversation === selectedPerson.id ? 'Working…' : 'Unrestrict to accept'}
                     </button>
                   ) : (
-                    <button type="button" onClick={() => void respondToMessageRequest(selectedPendingRequest, 'accept')} disabled={requestActionLoading === selectedPendingRequest.id} className="inline-flex min-h-11 items-center justify-center rounded-full bg-accent px-4 text-sm font-bold text-accent-foreground disabled:opacity-50">
+                    <button type="button" onClick={() => void respondToMessageRequest(selectedPendingRequest, 'accept')} disabled={requestActionLoading === selectedPendingRequest.id} className="pill-btn pill-btn-primary">
                       {requestActionLoading === selectedPendingRequest.id ? 'Working…' : 'Accept'}
                     </button>
                   )}
-                  <button type="button" onClick={() => void respondToMessageRequest(selectedPendingRequest, 'decline')} disabled={requestActionLoading === selectedPendingRequest.id} className="inline-flex min-h-11 items-center justify-center rounded-full border border-border px-4 text-sm font-bold disabled:opacity-50">
+                  <button type="button" onClick={() => void respondToMessageRequest(selectedPendingRequest, 'decline')} disabled={requestActionLoading === selectedPendingRequest.id} className="pill-btn">
                     {requestActionLoading === selectedPendingRequest.id ? 'Working…' : 'Delete / Reject'}
                   </button>
                 </div>
               ) : selectedPendingRequest || messageAccess.request_pending ? (
-                <div className="border-t border-border bg-card p-4 text-center text-sm text-muted-foreground">Your message request is waiting for {selectedPartnerName} to respond.</div>
+                <div className="chat-notice">Your message request is waiting for {selectedPartnerName} to respond.</div>
               ) : !messageAccess.can_send_direct && !messageAccess.can_send_request ? (
-                <div className="border-t border-border bg-card p-4 text-center text-sm text-muted-foreground">You can’t message this account right now.</div>
+                <div className="chat-notice">You can’t message this account right now.</div>
               ) : (
-                <form onSubmit={(event) => void sendMessage(event)} className="flex flex-col gap-2 border-t border-border bg-card p-3 sm:p-4">
+                <form onSubmit={(event) => void sendMessage(event)} className="chat-composer flex flex-col gap-2">
                   {!messageAccess.can_send_direct && <p className="text-xs text-muted-foreground">They don’t follow you yet. Your first message will be sent as a request.</p>}
                   {replyingTo && messageAccess.can_send_direct && (
                     <div className="flex items-center gap-3 border-l-2 border-accent px-3 py-1 text-xs">
@@ -2261,13 +2281,14 @@ export function MessagesView() {
                   <div className="flex items-end gap-2">
                     <label htmlFor="message-composer" className="sr-only">{messageAccess.can_send_direct ? 'Write a message' : 'Write a message request'}</label>
                     {messageAccess.can_send_direct && (
-                      <button type="button" onClick={() => { setStatusMessage(null); setShareWorkOpen(true) }} className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-accent hover:bg-background/70" aria-label="Share a work">
+                      <button type="button" onClick={() => { setStatusMessage(null); setShareWorkOpen(true) }} className="composer-work" aria-label="Share a work">
                         <BookOpen className="size-5" />
                       </button>
                     )}
-                    <textarea ref={composerRef} id="message-composer" value={draft} maxLength={2000} onChange={(event) => setDraft(event.target.value)} onKeyDown={handleComposerKeyDown} rows={1} placeholder={messageAccess.can_send_direct ? 'Write a message…' : 'Write a message request…'} className="min-h-11 min-w-0 flex-1 resize-y rounded-2xl border border-input bg-background px-4 py-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring" />
+                    <div className="composer-field">
+                    <textarea ref={composerRef} id="message-composer" value={draft} maxLength={2000} onChange={(event) => setDraft(event.target.value)} onKeyDown={handleComposerKeyDown} rows={1} placeholder={messageAccess.can_send_direct ? 'Write a message…' : 'Write a message request…'} />
                     <div className="relative shrink-0">
-                      <button type="button" onClick={() => setEmojiPickerOpen((open) => !open)} className="inline-flex size-11 items-center justify-center rounded-full text-accent hover:bg-background/70" aria-label="Choose an emoji" aria-expanded={emojiPickerOpen}>
+                      <button type="button" onClick={() => setEmojiPickerOpen((open) => !open)} className="composer-emoji" aria-label="Choose an emoji" aria-expanded={emojiPickerOpen}>
                         <Smile className="size-5" />
                       </button>
                       {emojiPickerOpen && (
@@ -2276,8 +2297,9 @@ export function MessagesView() {
                         </div>
                       )}
                     </div>
-                    <button type="submit" disabled={sending || !draft.trim()} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-primary px-4 text-sm font-bold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50" aria-label={messageAccess.can_send_direct ? 'Send message' : 'Send message request'}>
-                      {sending ? <span className="size-4 animate-spin rounded-full border-2 border-primary-foreground/40 border-t-primary-foreground" /> : <Send className="size-4" />}
+                    </div>
+                    <button type="submit" disabled={sending || !draft.trim()} className="composer-send" aria-label={messageAccess.can_send_direct ? 'Send message' : 'Send message request'}>
+                      {sending ? <span className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <Send className="size-4" />}
                       <span className="hidden sm:inline">Send</span>
                     </button>
                   </div>
@@ -2285,92 +2307,94 @@ export function MessagesView() {
               )}
             </>
           ) : (
-            <div className="m-auto flex max-h-full w-full max-w-md flex-col items-center overflow-y-auto px-6 py-10 text-center">
-              <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-secondary text-accent"><Send className="size-6" /></span>
-              <h2 className="mt-4 font-serif text-xl font-bold">Make room for a good conversation</h2>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">Start a conversation with someone you follow.</p>
+            <div className="messages-empty">
+              <span className="sun-circle"><Send /></span>
+              <h2>Make room for a good conversation</h2>
+              <p>Start a conversation with someone you follow.</p>
               <button
                 type="button"
                 onClick={() => { setNewMessageSearch(''); setNewMessageOpen(true) }}
-                className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-accent px-5 text-sm font-bold text-accent-foreground hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="pill-btn pill-btn-primary"
               >
                 <PenLine className="size-4" /> New message
               </button>
-              <section className="mt-6 w-full rounded-2xl border border-border bg-card p-4 text-left" aria-labelledby="followed-people-heading">
-                <h3 id="followed-people-heading" className="eyebrow">People you follow</h3>
+              <section className="followed-card" aria-labelledby="followed-people-heading">
+                <InabelDiamond className="corner-diamond" />
+                <h3 id="followed-people-heading" className="sun-eyebrow"><SunOrMoon />People you follow</h3>
                 {followedPeople.length ? (
                   <ul className="mt-2 divide-y divide-border">
                     {followedPeople.slice(0, 5).map((person) => (
-                      <li key={person.id} className="flex min-h-14 items-center gap-2 py-1">
-                        <ProfileAvatar src={person.avatarUrl} name={person.name} className="size-9" imageSizes="36px" />
+                      <li key={person.id} className="flex items-center gap-3 px-1 py-3">
+                        <ProfileAvatar src={person.avatarUrl} name={person.name} />
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-xs font-bold">{person.name}</span>
-                          <span className="block truncate text-[10px] text-muted-foreground">{person.role} · you follow them</span>
+                          <span className="block truncate text-[15px] font-bold">{person.name}</span>
+                          <span className="block truncate text-[13px] text-muted-foreground">{person.role} · you follow them</span>
                         </span>
                         <button
                           type="button"
                           onClick={() => selectConversation(person.id)}
-                          className="min-h-10 shrink-0 rounded-full border border-border px-3 text-xs font-bold hover:border-accent hover:text-accent focus-visible:outline-2 focus-visible:outline-ring"
+                          className="pill-btn"
                         >
+                          <MessageCircle aria-hidden="true" />
                           Message
                         </button>
                       </li>
                     ))}
                   </ul>
                 ) : (
-                  <p className="mt-2 text-xs leading-5 text-muted-foreground">Authors you follow will appear here.</p>
+                  <p className="mt-2 text-sm leading-6 text-muted-foreground">Authors you follow will appear here.</p>
                 )}
               </section>
             </div>
           )}
         </section>
         {newMessageOpen && (
-          <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4" onMouseDown={(event) => {
+          <div className="modal-backdrop modal-backdrop-sheet" onMouseDown={(event) => {
             if (event.target === event.currentTarget) setNewMessageOpen(false)
           }}>
             <section
               role="dialog"
               aria-modal="true"
               aria-labelledby="new-message-title"
-              className="flex max-h-[min(80dvh,40rem)] w-full flex-col rounded-t-3xl border border-border bg-card text-card-foreground shadow-2xl sm:max-w-lg sm:rounded-2xl"
+              className="modal-card"
             >
-              <div className="flex min-h-16 items-center justify-between border-b border-border px-5">
+              <div className="banig-strip" aria-hidden="true" />
+              <div className="modal-head">
                 <div>
-                  <h2 id="new-message-title" className="font-serif text-xl font-bold">New message</h2>
-                  <p className="text-xs text-muted-foreground">Choose someone you follow.</p>
+                  <h2 id="new-message-title">New message</h2>
+                  <p>Choose someone you follow.</p>
                 </div>
-                <button type="button" onClick={() => setNewMessageOpen(false)} className="flex size-11 items-center justify-center rounded-full hover:bg-muted" aria-label="Close new message">
+                <button type="button" onClick={() => setNewMessageOpen(false)} className="round-btn" aria-label="Close new message">
                   <X className="size-5" />
                 </button>
               </div>
-              <div className="border-b border-border p-4">
+              <div className="modal-search">
                 <label htmlFor="new-message-search" className="sr-only">Search people you follow</label>
-                <div className="flex items-center gap-2 rounded-full border border-input bg-background px-3">
-                  <Search className="size-4 text-muted-foreground" />
+                <div className="search-pill">
+                  <Search aria-hidden="true" />
                   <input
                     id="new-message-search"
                     autoFocus
                     value={newMessageSearch}
                     onChange={(event) => setNewMessageSearch(event.target.value)}
                     placeholder="Search people you follow"
-                    className="min-h-11 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
                   />
                 </div>
               </div>
-              <ul className="min-h-0 flex-1 divide-y divide-border overflow-y-auto">
+              <ul className="modal-list">
                 {filteredFollowedPeople.map((person) => (
                   <li key={person.id}>
                     <button
                       type="button"
                       onClick={() => selectConversation(person.id)}
-                      className="flex min-h-16 w-full items-center gap-3 px-4 text-left hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
+                      className="person-row"
                     >
-                      <ProfileAvatar src={person.avatarUrl} name={person.name} />
+                      <ProfileAvatar src={person.avatarUrl} name={person.name} className="size-[42px]" imageSizes="42px" />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-bold">{person.name}</span>
-                        <span className="block truncate text-xs text-muted-foreground">@{person.username} · {person.role}</span>
+                        <span className="block truncate text-[15px] font-bold">{person.name}</span>
+                        <span className="block truncate text-[13px] text-muted-foreground">@{person.username} · {person.role}</span>
                       </span>
-                      <MessageCircle className="size-5 text-accent" />
+                      <span className="person-row-icon"><MessageCircle aria-hidden="true" /></span>
                     </button>
                   </li>
                 ))}
@@ -2385,36 +2409,37 @@ export function MessagesView() {
         )}
         {infoPanelOpen && selectedPerson && (
           <>
-          <button type="button" onClick={() => setInfoPanelOpen(false)} className="absolute inset-0 z-20 bg-black/30 lg:hidden" aria-label="Close conversation information" />
-          <aside className="absolute inset-y-0 right-0 z-30 flex w-full flex-col overflow-y-auto border-l border-border bg-card shadow-xl lg:static lg:z-auto lg:w-auto lg:shadow-none" role="dialog" aria-modal="true" aria-label="Conversation information">
-            <div className="flex min-h-14 items-center justify-between border-b border-border px-4">
-              <h2 className="text-sm font-bold">Conversation info</h2>
-              <button type="button" onClick={() => setInfoPanelOpen(false)} className="flex size-10 items-center justify-center rounded-full hover:bg-background/70" aria-label="Close conversation info"><X className="size-5" /></button>
+          <button type="button" onClick={() => setInfoPanelOpen(false)} className="info-backdrop lg:hidden" aria-label="Close conversation information" />
+          <aside className="info-panel" role="dialog" aria-modal="true" aria-label="Conversation information">
+            <div className="info-head">
+              <h2>Conversation info</h2>
+              <button type="button" onClick={() => setInfoPanelOpen(false)} className="round-btn" aria-label="Close conversation info"><X className="size-5" /></button>
             </div>
-            <div className="flex flex-col items-center px-5 pb-5 pt-6 text-center">
-              <ProfileAvatar src={selectedPerson.avatarUrl} name={selectedPartnerName} className="size-20" imageSizes="80px" />
-              <h3 className="mt-3 text-lg font-bold">{selectedPartnerName}</h3>
-              <p className="text-sm text-muted-foreground">@{selectedPerson.username}</p>
-              <div className="mt-4 flex w-full justify-center gap-3">
-                <Link href={`/profile/${encodeURIComponent(selectedPerson.id)}`} className="flex min-w-20 flex-col items-center gap-1 rounded-xl px-4 py-2 text-xs font-semibold hover:bg-background/70">
-                  <span className="flex size-10 items-center justify-center rounded-full bg-secondary"><UserRound className="size-5" /></span>
+            <div className="info-profile">
+              <InabelDiamond className="corner-diamond" />
+              <ProfileAvatar src={selectedPerson.avatarUrl} name={selectedPartnerName} className="size-[92px]" imageSizes="92px" />
+              <h3>{selectedPartnerName}</h3>
+              <p>@{selectedPerson.username}</p>
+              <div className="info-actions">
+                <Link href={`/profile/${encodeURIComponent(selectedPerson.id)}`} className="info-action">
+                  <span><UserRound className="size-5" /></span>
                   Profile
                 </Link>
-                <button type="button" onClick={() => { setConversationSearchOpen(true); setInfoPanelOpen(false) }} className="flex min-w-20 flex-col items-center gap-1 rounded-xl px-4 py-2 text-xs font-semibold hover:bg-background/70">
-                  <span className="flex size-10 items-center justify-center rounded-full bg-secondary"><Search className="size-5" /></span>
+                <button type="button" onClick={() => { setConversationSearchOpen(true); setInfoPanelOpen(false) }} className="info-action">
+                  <span><Search className="size-5" /></span>
                   Search
                 </button>
-                <Link href="/collaborate?tab=find" className="flex min-w-20 flex-col items-center gap-1 rounded-xl px-4 py-2 text-xs font-semibold hover:bg-background/70">
-                  <span className="flex size-10 items-center justify-center rounded-full bg-secondary"><UsersRound className="size-5" /></span>
+                <Link href="/collaborate?tab=find" className="info-action">
+                  <span><UsersRound className="size-5" /></span>
                   Collaborate
                 </Link>
               </div>
-              <span className="mt-3 rounded-full bg-secondary px-3 py-1.5 text-xs font-semibold text-secondary-foreground">
+              <span className="info-works">
                 {threadMessages.filter((message) => message.work_id).length} shared {threadMessages.filter((message) => message.work_id).length === 1 ? 'work' : 'works'}
               </span>
             </div>
-            <div className="space-y-1 border-t border-border px-4 py-3">
-              <button type="button" onClick={() => toggleInfoSection('chat')} className="flex min-h-11 w-full items-center justify-between text-left text-sm font-bold" aria-expanded={infoSection === 'chat'}>
+            <div className="info-sections">
+              <button type="button" onClick={() => toggleInfoSection('chat')} className="info-toggle" aria-expanded={infoSection === 'chat'}>
                 Chat info <ChevronDown className={`size-4 transition-transform ${infoSection === 'chat' ? 'rotate-180' : ''}`} />
               </button>
               {infoSection === 'chat' && (
@@ -2441,13 +2466,13 @@ export function MessagesView() {
                   {!threadMessages.some((message) => message.sharedWork) && <p className="text-sm text-muted-foreground">Shared works will appear here.</p>}
                 </div>
               )}
-              <button type="button" onClick={() => toggleInfoSection('customize')} className="flex min-h-11 w-full items-center justify-between text-left text-sm font-bold" aria-expanded={infoSection === 'customize'}>
+              <button type="button" onClick={() => toggleInfoSection('customize')} className="info-toggle" aria-expanded={infoSection === 'customize'}>
                 Customize chat <ChevronDown className={`size-4 transition-transform ${infoSection === 'customize' ? 'rotate-180' : ''}`} />
               </button>
               {infoSection === 'customize' && (
-                <div className="space-y-4 pb-4">
+                <div className="info-custom space-y-5 pb-5">
                   <section aria-labelledby="bubble-color-label">
-                    <h3 id="bubble-color-label" className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Bubble color · shared</h3>
+                    <h3 id="bubble-color-label" className="info-label">Bubble color · shared</h3>
                     <div className="mt-2 flex flex-wrap gap-2">
                       {BUBBLE_COLORS.map((color) => (
                         <button
@@ -2465,7 +2490,7 @@ export function MessagesView() {
                   </section>
 
                   <section aria-labelledby="chat-background-label">
-                    <h3 id="chat-background-label" className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Chat background · shared</h3>
+                    <h3 id="chat-background-label" className="info-label">Chat background · shared</h3>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {CHAT_BACKGROUNDS.map((background) => (
                         <button
@@ -2483,7 +2508,7 @@ export function MessagesView() {
                   </section>
 
                   <section aria-labelledby="chat-text-size-label">
-                    <h3 id="chat-text-size-label" className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Text size · all chats</h3>
+                    <h3 id="chat-text-size-label" className="info-label">Text size · all chats</h3>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {CHAT_TEXT_SIZES.map((size) => (
                         <button
@@ -2501,7 +2526,7 @@ export function MessagesView() {
                   </section>
 
                   <section aria-labelledby="chat-nicknames-label">
-                    <h3 id="chat-nicknames-label" className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Nicknames · shared with this chat</h3>
+                    <h3 id="chat-nicknames-label" className="info-label">Nicknames · shared with this chat</h3>
                     <label className="mt-2 block text-xs font-semibold">
                       You
                       <input
@@ -2536,7 +2561,7 @@ export function MessagesView() {
                   </section>
 
                   <section aria-labelledby="quick-reaction-label">
-                    <h3 id="quick-reaction-label" className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Quick reaction · shared</h3>
+                    <h3 id="quick-reaction-label" className="info-label">Quick reaction · shared</h3>
                     <div className="mt-1 flex flex-wrap gap-1">
                       {MESSAGE_REACTIONS.map((emoji) => (
                         <button
@@ -2555,7 +2580,7 @@ export function MessagesView() {
                   </section>
 
                   <section aria-labelledby="chat-notifications-label">
-                    <h3 id="chat-notifications-label" className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Notifications</h3>
+                    <h3 id="chat-notifications-label" className="info-label">Notifications</h3>
                     <label className="mt-1 flex min-h-11 items-center justify-between gap-2 text-xs">
                       Mute this chat
                       <select
@@ -2579,7 +2604,7 @@ export function MessagesView() {
                   </section>
 
                   <section aria-labelledby="chat-organize-label">
-                    <h3 id="chat-organize-label" className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Organize</h3>
+                    <h3 id="chat-organize-label" className="info-label">Organize</h3>
                     <button
                       type="button"
                       onClick={() => void saveConversationPreference(selectedPerson.id, 'pinned', !selectedChatPreferences.pinned)}
@@ -2608,7 +2633,7 @@ export function MessagesView() {
                   </section>
 
                   <section aria-labelledby="chat-accessibility-label">
-                    <h3 id="chat-accessibility-label" className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Sound &amp; accessibility · all chats</h3>
+                    <h3 id="chat-accessibility-label" className="info-label">Sound &amp; accessibility · all chats</h3>
                     <button
                       type="button"
                       onClick={() => {
@@ -2647,17 +2672,17 @@ export function MessagesView() {
                   </section>
 
                   <section aria-label="Live chat preview" className="space-y-2 rounded-xl border border-border p-3" style={{ backgroundColor: selectedChatBackground.background, color: selectedChatBackground.foreground }}>
-                    <h3 className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Live preview</h3>
+                    <h3 className="info-label">Live preview</h3>
                     <div className="flex justify-start">
                       <div>
                         <p className="mb-1 text-[10px]">{nicknameDraftPartner.trim() || selectedPerson.name}</p>
-                        <p className={`max-w-[90%] rounded-2xl rounded-bl-md bg-card px-3 py-2 ${textSizeClass} ${globalChatPreferences.high_contrast ? 'border-2 border-foreground' : ''}`}>Received message</p>
+                        <p className={`max-w-[90%] rounded-[20px] rounded-bl-md bg-card px-3 py-2 ${textSizeClass} ${globalChatPreferences.high_contrast ? 'border-2 border-foreground' : ''}`}>Received message</p>
                       </div>
                     </div>
                     <div className="flex justify-end">
                       <div className="text-right">
                         <p className="mb-1 text-[10px]">{nicknameDraftSelf.trim() || 'You'}</p>
-                        <p className={`max-w-[90%] rounded-2xl rounded-br-md px-3 py-2 ${textSizeClass} ${globalChatPreferences.high_contrast ? 'border-2 border-foreground' : ''}`} style={{ backgroundColor: selectedBubbleColor.background, color: selectedBubbleColor.foreground }}>
+                        <p className={`max-w-[90%] rounded-[20px] rounded-br-md px-3 py-2 ${textSizeClass} ${globalChatPreferences.high_contrast ? 'border-2 border-foreground' : ''}`} style={{ backgroundColor: selectedBubbleColor.background, color: selectedBubbleColor.foreground }}>
                           Your message in your color
                         </p>
                       </div>
@@ -2666,38 +2691,38 @@ export function MessagesView() {
                   </section>
                 </div>
               )}
-              <button type="button" onClick={() => toggleInfoSection('privacy')} className="flex min-h-11 w-full items-center justify-between text-left text-sm font-bold" aria-expanded={infoSection === 'privacy'}>
+              <button type="button" onClick={() => toggleInfoSection('privacy')} className="info-toggle" aria-expanded={infoSection === 'privacy'}>
                 Privacy &amp; support <ChevronDown className={`size-4 transition-transform ${infoSection === 'privacy' ? 'rotate-180' : ''}`} />
               </button>
               {infoSection === 'privacy' && (
-                <div className="space-y-3 pb-3 text-sm leading-6 text-muted-foreground">
-                  <p className="flex items-start gap-3"><ShieldCheck className="mt-1 size-4 shrink-0" />Only the conversation participants can access these messages.</p>
+                <div className="info-privacy">
+                  <p className="info-note"><ShieldCheck aria-hidden="true" />Only the conversation participants can access these messages.</p>
                   <p>Read receipts show when the recipient has opened a message.</p>
-                  <button type="button" onClick={() => void toggleConversationMute()} disabled={updatingConversation === selectedPerson.id} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left font-semibold text-foreground hover:bg-background/70 disabled:opacity-50">
+                  <button type="button" onClick={() => void toggleConversationMute()} disabled={updatingConversation === selectedPerson.id} className="info-row">
                     <BellOff className="size-4" />{selectedMuteDuration !== 'off' ? 'Unmute notifications' : 'Mute notifications'}
                   </button>
-                  <button type="button" onClick={() => { setReportReason('other'); setReportDetails(''); setReportOpen(true) }} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left font-semibold text-destructive hover:bg-background/70">
+                  <button type="button" onClick={() => { setReportReason('other'); setReportDetails(''); setReportOpen(true) }} className="info-row info-row-danger">
                     <Flag className="size-4" />Report account or message
                   </button>
                   {selectedAccountControl?.status === 'restricted' ? (
-                    <button type="button" onClick={() => void setAccountControl(selectedPerson.id, 'none')} disabled={updatingConversation === selectedPerson.id} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left font-semibold text-accent hover:bg-background/70 disabled:opacity-50">
+                    <button type="button" onClick={() => void setAccountControl(selectedPerson.id, 'none')} disabled={updatingConversation === selectedPerson.id} className="info-row">
                       <Shield className="size-4" /> Unrestrict account
                     </button>
                   ) : (
-                    <button type="button" onClick={() => void setAccountControl(selectedPerson.id, 'restricted')} disabled={updatingConversation === selectedPerson.id} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left font-semibold hover:bg-background/70 disabled:opacity-50">
+                    <button type="button" onClick={() => void setAccountControl(selectedPerson.id, 'restricted')} disabled={updatingConversation === selectedPerson.id} className="info-row">
                       <Shield className="size-4" /> Restrict account
                     </button>
                   )}
                   {selectedAccountControl?.status === 'blocked' ? (
-                    <button type="button" onClick={() => void setAccountControl(selectedPerson.id, 'none')} disabled={updatingConversation === selectedPerson.id} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left font-semibold text-accent hover:bg-background/70 disabled:opacity-50">
+                    <button type="button" onClick={() => void setAccountControl(selectedPerson.id, 'none')} disabled={updatingConversation === selectedPerson.id} className="info-row">
                       <Ban className="size-4" /> Unblock account
                     </button>
                   ) : (
-                    <button type="button" onClick={() => setConfirmation({ kind: 'account', accountId: selectedPerson.id, status: 'blocked' })} disabled={updatingConversation === selectedPerson.id} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left font-semibold text-destructive hover:bg-background/70 disabled:opacity-50">
+                    <button type="button" onClick={() => setConfirmation({ kind: 'account', accountId: selectedPerson.id, status: 'blocked' })} disabled={updatingConversation === selectedPerson.id} className="info-row info-row-danger">
                       <Ban className="size-4" /> Block account
                     </button>
                   )}
-                  <div className="flex gap-4 font-semibold text-accent"><Link href="/privacy">Privacy</Link><Link href="/guidelines">Guidelines</Link></div>
+                  <div className="info-links"><Link href="/privacy">Privacy</Link><span aria-hidden="true">·</span><Link href="/guidelines">Guidelines</Link></div>
                 </div>
               )}
             </div>
@@ -2712,44 +2737,54 @@ export function MessagesView() {
         </div>
       )}
       {shareWorkOpen && selectedPerson && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4" onClick={(event) => { if (event.target === event.currentTarget) setShareWorkOpen(false) }}>
-          <section role="dialog" aria-modal="true" aria-labelledby="share-work-title" className="max-h-[min(85dvh,42rem)] w-full max-w-lg overflow-y-auto rounded-2xl border border-border bg-card p-5 shadow-2xl">
-            <div className="flex items-start justify-between gap-4">
-              <div><h2 id="share-work-title" className="font-serif text-xl font-bold">Share a work</h2><p className="mt-1 text-sm text-muted-foreground">Choose a published story or comic to share with {selectedPartnerName}.</p></div>
-              <button type="button" onClick={() => setShareWorkOpen(false)} className="flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-muted" aria-label="Close share work"><X className="size-5" /></button>
+        <div className="modal-backdrop" onClick={(event) => { if (event.target === event.currentTarget) setShareWorkOpen(false) }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="share-work-title" className="modal-card">
+            <div className="banig-strip" aria-hidden="true" />
+            <div className="modal-head">
+              <div><h2 id="share-work-title">Share a work</h2><p>Choose a published story or comic to share with {selectedPartnerName}.</p></div>
+              <button type="button" onClick={() => setShareWorkOpen(false)} className="round-btn" aria-label="Close share work"><X className="size-5" /></button>
             </div>
             {works.filter((work) => work.status !== 'Draft' && (work.type === 'story' || work.type === 'comic')).length ? (
-              <ul className="mt-4 space-y-2">
+              <ul className="modal-list share-list">
                 {works.filter((work) => work.status !== 'Draft' && (work.type === 'story' || work.type === 'comic')).map((work) => (
                   <li key={work.id}>
-                    <button type="button" onClick={() => void shareWork(work)} disabled={sending} className="flex min-h-20 w-full items-center gap-3 rounded-xl border border-border p-3 text-left hover:border-accent hover:bg-background/70 disabled:opacity-50">
-                      <span className="relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-secondary text-accent">
+                    <button type="button" onClick={() => void shareWork(work)} disabled={sending} className="share-work">
+                      <span className="share-work-cover">
                         {work.coverImageUrl ? <Image src={work.coverImageUrl} alt="" fill sizes="56px" className="object-cover" unoptimized /> : <BookOpen className="size-6" />}
                       </span>
-                      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold">{work.title}</span><span className="mt-1 block text-xs capitalize text-muted-foreground">{work.type} · {work.status}</span></span>
-                      <Send className="size-4 shrink-0 text-accent" />
+                      <span className="min-w-0 flex-1">
+                        <span className="share-work-title">{work.title}</span>
+                        <span className="share-work-tags">
+                          <span>{work.type}</span>
+                          <span className="sr-only"> · </span>
+                          <span className="share-work-status">{work.status}</span>
+                        </span>
+                      </span>
+                      <span className="share-work-send"><Send aria-hidden="true" /></span>
                     </button>
                   </li>
                 ))}
               </ul>
             ) : (
-              <div className="mt-5 rounded-xl bg-background p-5 text-center">
+              <div className="mx-5 mb-6 rounded-2xl bg-background p-5 text-center">
                 <BookOpen className="mx-auto size-7 text-muted-foreground" />
                 <p className="mt-2 text-sm font-semibold">No published stories or comics yet</p>
-                <p className="mt-1 text-xs text-muted-foreground">Publish a story or comic to share it in a message.</p>
+                <p className="mt-1 text-sm text-muted-foreground">Publish a story or comic to share it in a message.</p>
               </div>
             )}
           </section>
         </div>
       )}
       {reportOpen && selectedPerson && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4" onClick={(event) => { if (event.target === event.currentTarget && !reporting) setReportOpen(false) }}>
-          <form role="dialog" aria-modal="true" aria-labelledby="report-title" onSubmit={(event) => void submitReport(event)} className="w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-2xl">
-            <div className="flex items-start justify-between gap-4">
-              <div><h2 id="report-title" className="font-serif text-xl font-bold">Report {selectedPerson.name}</h2><p className="mt-1 text-sm text-muted-foreground">Reports are private and reviewed by the StoryLines team.</p></div>
-              <button type="button" onClick={() => setReportOpen(false)} disabled={reporting} className="flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-muted disabled:opacity-50" aria-label="Close report form"><X className="size-5" /></button>
+        <div className="modal-backdrop" onClick={(event) => { if (event.target === event.currentTarget && !reporting) setReportOpen(false) }}>
+          <form role="dialog" aria-modal="true" aria-labelledby="report-title" onSubmit={(event) => void submitReport(event)} className="modal-card modal-card-small">
+            <div className="banig-strip" aria-hidden="true" />
+            <div className="modal-head">
+              <div><h2 id="report-title">Report {selectedPerson.name}</h2><p>Reports are private and reviewed by the StoryLines team.</p></div>
+              <button type="button" onClick={() => setReportOpen(false)} disabled={reporting} className="round-btn" aria-label="Close report form"><X className="size-5" /></button>
             </div>
-            <label htmlFor="report-reason" className="mt-5 block text-sm font-semibold">Reason</label>
+            <div className="modal-body">
+            <label htmlFor="report-reason" className="block text-sm font-semibold">Reason</label>
             <select id="report-reason" value={reportReason} onChange={(event) => setReportReason(event.target.value as typeof reportReason)} className="mt-2 min-h-11 w-full rounded-xl border border-input bg-background px-3 text-sm text-foreground">
               <option value="harassment">Harassment or bullying</option>
               <option value="spam">Spam or scams</option>
@@ -2759,16 +2794,19 @@ export function MessagesView() {
             <label htmlFor="report-details" className="mt-4 block text-sm font-semibold">Additional details <span className="font-normal text-muted-foreground">(optional)</span></label>
             <textarea id="report-details" value={reportDetails} onChange={(event) => setReportDetails(event.target.value)} maxLength={1000} rows={4} className="mt-2 w-full resize-y rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring" placeholder="Tell us what happened." />
             <div className="mt-4 grid grid-cols-2 gap-3">
-              <button type="button" onClick={() => setReportOpen(false)} disabled={reporting} className="min-h-11 rounded-full border border-border px-4 text-sm font-bold disabled:opacity-50">Cancel</button>
-              <button type="submit" disabled={reporting} className="min-h-11 rounded-full bg-destructive px-4 text-sm font-bold text-destructive-foreground disabled:opacity-50">{reporting ? 'Submitting…' : 'Submit report'}</button>
+              <button type="button" onClick={() => setReportOpen(false)} disabled={reporting} className="pill-btn">Cancel</button>
+              <button type="submit" disabled={reporting} className="pill-btn pill-btn-danger">{reporting ? 'Submitting…' : 'Submit report'}</button>
+            </div>
             </div>
           </form>
         </div>
       )}
       {confirmation && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4" onClick={(event) => { if (event.target === event.currentTarget) setConfirmation(null) }}>
-          <section role="dialog" aria-modal="true" aria-labelledby="message-confirmation-title" className="w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-2xl">
-            <h2 id="message-confirmation-title" className="font-serif text-xl font-bold">
+        <div className="modal-backdrop" onClick={(event) => { if (event.target === event.currentTarget) setConfirmation(null) }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="message-confirmation-title" className="modal-card modal-card-small">
+            <div className="banig-strip" aria-hidden="true" />
+            <div className="modal-body pt-5">
+            <h2 id="message-confirmation-title" className="font-serif text-2xl font-bold">
               {confirmation.kind === 'account'
                 ? 'Block this account?'
                 : confirmation.status === 'archived' ? 'Archive this conversation?' : 'Delete this conversation?'}
@@ -2781,10 +2819,11 @@ export function MessagesView() {
                   : 'This removes the conversation from your inbox only. The other person keeps their copy, and you won’t see this history again unless a new message arrives.'}
             </p>
             <div className="mt-5 grid grid-cols-2 gap-3">
-              <button type="button" onClick={() => setConfirmation(null)} className="inline-flex min-h-11 items-center justify-center rounded-full border border-border px-4 text-sm font-bold hover:bg-muted">Cancel</button>
-              <button type="button" onClick={() => void confirmAction()} className={`inline-flex min-h-11 items-center justify-center rounded-full px-4 text-sm font-bold ${confirmation.status === 'blocked' || confirmation.status === 'deleted' ? 'bg-destructive text-destructive-foreground hover:brightness-95' : 'bg-accent text-accent-foreground hover:brightness-95'}`}>
+              <button type="button" onClick={() => setConfirmation(null)} className="pill-btn">Cancel</button>
+              <button type="button" onClick={() => void confirmAction()} className={`pill-btn ${confirmation.status === 'blocked' || confirmation.status === 'deleted' ? 'pill-btn-danger' : 'pill-btn-primary'}`}>
                 {confirmation.kind === 'account' ? 'Block account' : confirmation.status === 'archived' ? 'Archive' : 'Delete'}
               </button>
+            </div>
             </div>
           </section>
         </div>

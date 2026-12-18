@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import Image from 'next/image'
 import {
+  ArrowRight,
   Ban,
   Bookmark,
   Brush,
@@ -25,11 +26,11 @@ import {
   Search,
   Send,
   Share2,
-  Sparkles,
   UsersRound,
   X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { InabelPattern } from '@/components/shared/inabel-pattern'
 import { Panel } from '@/components/shared/panel'
 import { CommunityCommentThread } from '@/components/shared/community-comment-thread'
 import { MentionTextField } from '@/components/shared/mention-text-field'
@@ -38,6 +39,8 @@ import { PostContent } from '@/components/shared/post-content'
 import { ProfileAvatar } from '@/components/shared/profile-avatar'
 import { ContentReportMenuItem } from '@/components/shared/content-report-menu-item'
 import { ShareLinkDialog } from '@/components/shared/share-link-dialog'
+import { PostSkeletons } from '@/components/shared/post-skeletons'
+import { SunOrMoon } from '@/components/shared/sun-or-moon'
 import { useCommunity } from '@/lib/community-store'
 import { getErrorMessage } from '@/lib/error-message'
 import { getSupabaseClient } from '@/lib/supabase'
@@ -132,7 +135,7 @@ function Avatar({
   name?: string
 }) {
   const Icon = role === 'artist' ? Brush : role === 'writer' ? PenLine : UsersRound
-  const avatar = <ProfileAvatar src={src} name={name} className={`community-avatar${large ? ' community-avatar-large' : ''}`} imageSizes={large ? '64px' : '40px'} />
+  const avatar = <ProfileAvatar src={src} name={name} className={`community-avatar${large ? ' community-avatar-large' : ''}`} imageSizes={large ? '56px' : '48px'} />
   if (onClick) {
     return (
       <button
@@ -372,7 +375,7 @@ function FeedPost({
   }
 
   return (
-    <article className="community-card cursor-pointer" onClick={(event) => {
+    <article className="community-card community-post cursor-pointer" onClick={(event) => {
       if ((event.target as HTMLElement).closest('button, a, input, textarea, details, form')) return
       setDetailOpen(true)
     }} onKeyDown={(event) => {
@@ -382,23 +385,23 @@ function FeedPost({
         setDetailOpen(true)
       }
     }} tabIndex={0} aria-label={`Open post by ${post.authorName ?? 'StoryLines creator'}`}>
-      <div className="flex items-start gap-3">
+      <div className="community-post-header flex items-start gap-3">
         <Avatar role={post.authorRole} src={post.authorAvatarUrl} name={post.authorName} onClick={postAuthorId ? () => onProfileClick(postAuthorId) : undefined} label={`Open ${post.authorName ?? 'author'} profile`} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             {postAuthorId ? (
-              <button type="button" className="text-sm font-bold hover:text-accent hover:underline" onClick={() => onProfileClick(postAuthorId)}>
+              <button type="button" className="community-post-author hover:text-accent hover:underline" onClick={() => onProfileClick(postAuthorId)}>
                 {post.authorName || 'StoryLines creator'}
               </button>
             ) : (
-              <span className="text-sm font-bold">{post.authorName || 'Ikaw'}</span>
+              <span className="community-post-author">{post.authorName || 'Ikaw'}</span>
             )}
             {shareOpen && <ShareLinkDialog title="Share this post" url={shareUrl} onClose={() => setShareOpen(false)} />}
             {detailOpen && <PostDetailDialog author={post.authorName ?? 'StoryLines creator'} username={post.authorUsername} avatarUrl={post.authorAvatarUrl} createdAt={post.createdAt} content={post.content} images={images} tags={tags} onClose={() => setDetailOpen(false)} />}
-            <span className="community-role">{roleLabel(post.authorRole)}</span>
+            <span className={`community-role ${post.authorRole === 'artist' ? 'community-role-artist' : 'community-role-writer'}`}>{roleLabel(post.authorRole)}</span>
             {!post.authorId && <span className="community-role">On this device</span>}
           </div>
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <div className="community-post-meta mt-1 flex flex-wrap items-center gap-x-2">
             {post.authorUsername && <span>@{post.authorUsername}</span>}
             {post.authorUsername && <span aria-hidden="true">·</span>}
             <time dateTime={new Date(post.createdAt).toISOString()}>{timeAgo(post.createdAt)}</time>
@@ -417,7 +420,7 @@ function FeedPost({
               aria-label="Post actions"
               title="Post actions"
             >
-              <MoreHorizontal className="size-4" />
+              <MoreHorizontal className="size-5" />
             </summary>
             <div role="menu" aria-label="Post actions" className="absolute right-0 z-20 mt-1 w-56 rounded-xl border border-border bg-card p-1 shadow-lg">
               <button
@@ -558,10 +561,10 @@ function FeedPost({
           {editError && <p role="alert" className="mt-2 text-xs text-destructive">{editError}</p>}
         </form>
       ) : (
-        <div className="mt-4" onClick={() => setDetailOpen(true)}>
-          <PostContent content={post.content} className={`whitespace-pre-wrap wrap-break-word text-sm leading-6 ${!expanded ? 'community-post-copy' : ''}`} />
+        <div className="community-post-body mt-4" onClick={() => setDetailOpen(true)}>
+          <PostContent content={post.content} className={`community-post-text whitespace-pre-wrap wrap-break-word ${!expanded ? 'community-post-copy' : ''}`} />
           {post.content.length > 260 && (
-            <button type="button" className="mt-1 text-xs font-bold text-accent hover:underline" onClick={() => setExpanded((value) => !value)}>
+            <button type="button" className="community-text-button mt-1 hover:underline" onClick={() => setExpanded((value) => !value)}>
               {expanded ? 'See less' : 'See more'}
             </button>
           )}
@@ -621,17 +624,17 @@ function FeedPost({
         </div>
       )}
 
-      <div className="mt-4 flex items-center justify-between border-b border-border pb-3 text-xs text-muted-foreground">
+      <div className="community-post-counts">
         <span
           aria-label={`${post.likes} ${post.likes === 1 ? 'reaction' : 'reactions'}`}
-          className={`inline-flex min-h-7 items-center gap-1.5 rounded-full border border-border bg-background px-2.5 ${post.likedByMe ? 'text-accent' : ''}`}
+          className="community-like-count"
         >
-          <Heart className={`size-3.5 ${post.likedByMe ? 'fill-current' : ''}`} />
+          <Heart className="size-3.5 fill-current" />
           <span>{post.likes}</span>
         </span>
         <span>{post.commentsCount === undefined ? 'Comments' : `${post.commentsCount} comments`}</span>
       </div>
-      <div className="grid grid-cols-4 gap-1 pt-2">
+      <div className="community-post-actions">
         <button type="button" className={`community-action ${post.likedByMe ? 'community-action-active' : ''}`} aria-pressed={post.likedByMe} onClick={() => void likePost()} disabled={likePending}>
           <Heart className={`size-4 ${post.likedByMe ? 'fill-current' : ''}`} /> Like
         </button>
@@ -654,7 +657,7 @@ function FeedPost({
         </button>
         <button
           type="button"
-          className={`community-action ${isSaved ? 'community-action-active' : ''}`}
+          className={`community-action community-action-save ${isSaved ? 'community-action-active' : ''}`}
           aria-pressed={isSaved}
           onClick={() => void savePost()}
           disabled={!post.authorId}
@@ -667,7 +670,7 @@ function FeedPost({
       {likeError && <p role="alert" className="mt-2 text-xs text-destructive">{likeError}</p>}
       {deleteError && <p role="alert" className="mt-2 text-xs text-destructive">{deleteError}</p>}
       {commentsOpen && (
-        <section className="mt-3 border-t border-border pt-3" aria-label="Post comments">
+        <section className="community-post-comments mt-3 border-t border-border pt-3" aria-label="Post comments">
           {commentsLoading ? (
             <p className="py-3 text-sm text-muted-foreground">Loading comments…</p>
           ) : comments.length ? (
@@ -736,7 +739,7 @@ function FeedPost({
       )}
       {confirmDelete && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-primary/45 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--sl-modal-scrim)] p-4"
           onClick={(event) => {
             if (event.target === event.currentTarget && !deleting) setConfirmDelete(false)
           }}
@@ -1078,8 +1081,8 @@ export function CommunityView({
   }
 
   const renderAuthorsToFollow = () => (
-    <Panel>
-      <h2 className="font-serif text-sm font-bold">Authors to follow</h2>
+    <Panel className="community-card community-side-card">
+      <h2>Authors to follow</h2>
       {followingLoading ? (
         <div className="mt-3 space-y-3" aria-label="Loading authors to follow" aria-busy="true">
           {[0, 1].map((item) => <div key={item} className="h-9 animate-pulse rounded-lg bg-secondary/60" />)}
@@ -1093,15 +1096,15 @@ export function CommunityView({
                 <Link href={`/profile/${encodeURIComponent(author.id)}`} className="flex min-w-0 flex-1 items-center gap-2 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                   <ProfileAvatar src={author.avatarUrl} name={author.displayName} className="size-9" imageSizes="36px" />
                   <span className="min-w-0">
-                    <span className="block truncate text-xs font-bold">{author.displayName}</span>
-                    <span className="block truncate text-[10px] text-muted-foreground">{authorRole}</span>
+                    <span className="block truncate text-sm font-bold">{author.displayName}</span>
+                    <span className="block truncate text-xs text-muted-foreground">{authorRole}</span>
                   </span>
                 </Link>
                 <button
                   type="button"
                   onClick={() => void followAuthor(author.id)}
                   disabled={followActionId !== null}
-                  className="min-h-8 shrink-0 rounded-full border border-border px-3 text-[10px] font-bold hover:border-accent hover:text-accent disabled:opacity-60"
+                  className="community-follow-button disabled:opacity-60"
                 >
                   {followActionId === author.id ? '…' : 'Follow'}
                 </button>
@@ -1110,7 +1113,7 @@ export function CommunityView({
           })}
         </ul>
       ) : (
-        <p className="mt-2 text-xs leading-5 text-muted-foreground">
+        <p className="community-side-text mt-2">
           {followingError
             ? 'Could not load your follows. Retry to refresh author suggestions.'
             : authors.length
@@ -1219,10 +1222,22 @@ export function CommunityView({
     { id: 'authors', label: 'Authors' },
   ]
 
+  // The signed-in person's picture, or their initial, beside the composer
+  const composerAvatar = (
+    <button
+      type="button"
+      className="community-avatar-link flex shrink-0 rounded-full"
+      onClick={() => router.push('/profile')}
+      aria-label="Open your profile"
+    >
+      <ProfileAvatar src={currentProfile?.avatarUrl} name={currentProfile?.displayName ?? 'Your StoryLines'} className="community-avatar" imageSizes="48px" />
+    </button>
+  )
+
   return (
     <div className="community-layout">
       {hiddenFeedbackPost && (
-        <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/45 p-3 sm:items-center sm:p-5">
+        <div className="fixed inset-0 z-[90] flex items-end justify-center bg-[var(--sl-modal-scrim)] p-3 sm:items-center sm:p-5">
           <section role="dialog" aria-modal="true" aria-labelledby="hide-feedback-title" className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border bg-card p-5 shadow-2xl sm:p-6">
             <h2 id="hide-feedback-title" className="font-serif text-lg font-bold">Why aren’t you interested?</h2>
             <div className="mt-3 flex flex-wrap gap-2">
@@ -1280,15 +1295,18 @@ export function CommunityView({
         </div>
       )}
       <header className="community-heading">
-        <span className="eyebrow">{updatesMode ? 'Your StoryLines' : 'Tambayan ng StoryLines'}</span>
-        <h1 className="mt-1 font-serif text-2xl font-bold sm:text-3xl">{updatesMode ? 'Updates' : 'Kuwento, likha, at kuwentuhan.'}</h1>
-        {!updatesMode && <p className="mt-1 text-sm text-muted-foreground">Ano'ng ginagawa mo ngayon?</p>}
+        <span className="home-eyebrow">
+          <SunOrMoon />
+          {updatesMode ? 'Your StoryLines' : 'Tambayan ng StoryLines'}
+        </span>
+        <h1 className="font-serif">{updatesMode ? 'Updates' : 'Kuwento, likha, at kuwentuhan.'}</h1>
+        {!updatesMode && <p>Ano'ng ginagawa mo ngayon?</p>}
       </header>
 
       <div className="community-columns">
         <aside className="community-left-sidebar" aria-label="Community shortcuts">
           {isLoggedIn ? (
-            <Panel className="community-profile-card flex min-h-74 flex-col items-center px-6 py-6">
+            <Panel className="community-card community-profile-card community-member-card">
               <Avatar
                 role={profileRole === 'reader' ? undefined : profileRole}
                 large
@@ -1297,65 +1315,70 @@ export function CommunityView({
                 src={currentProfile?.avatarUrl}
                 name={currentProfile?.displayName ?? 'Your StoryLines'}
               />
-              <button type="button" className="mt-4 font-serif text-lg font-bold hover:text-accent hover:underline" onClick={() => router.push('/profile')}>{currentProfile?.displayName ?? 'Your StoryLines'}</button>
-              <div className="mt-1 flex items-center justify-center gap-1.5">
-                <span className="max-w-40 truncate text-xs text-muted-foreground">@{currentProfile?.username ?? 'reader'}</span>
-                <span className="community-role">{profileRole === 'artist' ? 'Artist' : profileRole === 'writer' ? 'Writer' : 'Reader'}</span>
+              <button type="button" className="community-member-name" onClick={() => router.push('/profile')}>{currentProfile?.displayName ?? 'Your StoryLines'}</button>
+              <div className="community-member-meta">
+                <span className="max-w-full truncate">@{currentProfile?.username ?? 'reader'}</span>
+                <span className={`community-role community-role-${profileRole === 'artist' || profileRole === 'writer' ? profileRole : 'reader'}`}>{profileRole === 'artist' ? 'Artist' : profileRole === 'writer' ? 'Writer' : 'Reader'}</span>
               </div>
-              <p className="mt-4 line-clamp-3 text-xs leading-5 text-muted-foreground">{currentProfile?.bio || 'Add a bio to introduce yourself to the community.'}</p>
-              <button type="button" onClick={() => router.push('/profile')} className="mt-auto min-h-10 pt-3 text-sm font-semibold text-accent hover:underline">View profile</button>
+              <p className="community-member-bio line-clamp-3">{currentProfile?.bio || 'Add a bio to introduce yourself to the community.'}</p>
+              <button type="button" onClick={() => router.push('/profile')} className="community-member-link">
+                View profile
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </button>
             </Panel>
           ) : (
-            <Panel className="community-profile-card">
+            <Panel className="community-card community-profile-card community-guest-card">
               <span className="section-icon"><UsersRound className="size-4" /></span>
               <h2 className="mt-3 font-serif text-lg font-bold">Gawa tayo ng community.</h2>
-              <p className="mt-2 text-xs leading-5 text-muted-foreground">Mag-sign in para makasali sa kuwentuhan at makilala ang kapwa manlilikha.</p>
+              <p className="community-side-text mt-2">Mag-sign in para makasali sa kuwentuhan at makilala ang kapwa manlilikha.</p>
               <Button type="button" onClick={onUnlock} className="mt-4 min-h-11 w-full rounded-xl bg-accent text-accent-foreground">Log in to join</Button>
             </Panel>
           )}
-          <Panel className="community-shortcuts">
+          <Panel className="community-card community-shortcuts">
             <p className="community-sidebar-label">Your space</p>
-            <button className={`community-shortcut ${feedTab === 'for-you' ? 'community-shortcut-active' : ''}`} type="button" onClick={() => setFeedTab('for-you')}><Compass /> Feed</button>
-            <button className={`community-shortcut ${feedTab === 'authors' ? 'community-shortcut-active' : ''}`} type="button" onClick={() => setFeedTab('authors')}><Search /> Authors</button>
-            <button
-              className={`community-shortcut ${feedTab === 'following' ? 'community-shortcut-active' : ''}`}
-              type="button"
-              onClick={() => {
-                if (!isLoggedIn) {
-                  onUnlock()
-                  return
-                }
-                setSelectedAuthorId(null)
-                setFeedTab('following')
-              }}
-            ><UsersRound /> Following</button>
-            <button
-              className={`community-shortcut ${feedTab === 'saved' ? 'community-shortcut-active' : ''}`}
-              type="button"
-              onClick={() => {
-                if (!isLoggedIn) {
-                  onUnlock()
-                  return
-                }
-                setSelectedAuthorId(null)
-                setFeedTab('saved')
-              }}
-            >
-              <Bookmark /> Saved
-            </button>
-            <button
-              className={`community-shortcut ${feedTab === 'my-posts' ? 'community-shortcut-active' : ''}`}
-              type="button"
-              onClick={() => {
-                if (!isLoggedIn) {
-                  onUnlock()
-                  return
-                }
-                setSelectedAuthorId(null)
-                setFeedTab('my-posts')
-              }}
-            ><PenLine /> My Posts</button>
-            <button className={`community-shortcut ${feedTab === 'collaborators' ? 'community-shortcut-active' : ''}`} type="button" onClick={() => setFeedTab('collaborators')}><Handshake /> Collaboration Board</button>
+            <div className="community-shortcut-row">
+              <button className={`community-shortcut ${feedTab === 'for-you' ? 'community-shortcut-active' : ''}`} aria-current={feedTab === 'for-you' ? 'page' : undefined} type="button" onClick={() => setFeedTab('for-you')}><Compass /> Feed</button>
+              <button className={`community-shortcut ${feedTab === 'authors' ? 'community-shortcut-active' : ''}`} aria-current={feedTab === 'authors' ? 'page' : undefined} type="button" onClick={() => setFeedTab('authors')}><Search /> Authors</button>
+              <button
+                className={`community-shortcut ${feedTab === 'following' ? 'community-shortcut-active' : ''}`} aria-current={feedTab === 'following' ? 'page' : undefined}
+                type="button"
+                onClick={() => {
+                  if (!isLoggedIn) {
+                    onUnlock()
+                    return
+                  }
+                  setSelectedAuthorId(null)
+                  setFeedTab('following')
+                }}
+              ><UsersRound /> Following</button>
+              <button
+                className={`community-shortcut ${feedTab === 'saved' ? 'community-shortcut-active' : ''}`} aria-current={feedTab === 'saved' ? 'page' : undefined}
+                type="button"
+                onClick={() => {
+                  if (!isLoggedIn) {
+                    onUnlock()
+                    return
+                  }
+                  setSelectedAuthorId(null)
+                  setFeedTab('saved')
+                }}
+              >
+                <Bookmark /> Saved
+              </button>
+              <button
+                className={`community-shortcut ${feedTab === 'my-posts' ? 'community-shortcut-active' : ''}`} aria-current={feedTab === 'my-posts' ? 'page' : undefined}
+                type="button"
+                onClick={() => {
+                  if (!isLoggedIn) {
+                    onUnlock()
+                    return
+                  }
+                  setSelectedAuthorId(null)
+                  setFeedTab('my-posts')
+                }}
+              ><PenLine /> My Posts</button>
+              <button className={`community-shortcut ${feedTab === 'collaborators' ? 'community-shortcut-active' : ''}`} aria-current={feedTab === 'collaborators' ? 'page' : undefined} type="button" onClick={() => setFeedTab('collaborators')}><Handshake /> Collaboration Board</button>
+            </div>
           </Panel>
         </aside>
 
@@ -1365,14 +1388,14 @@ export function CommunityView({
             {!canPost ? (
               <>
                 <div className="flex items-center gap-3">
-                  <Avatar role={isLoggedIn && role === 'artist' ? 'artist' : isLoggedIn && role === 'writer' ? 'writer' : undefined} />
+                  {isLoggedIn ? composerAvatar : <Avatar />}
                   <button type="button" onClick={focusComposer} className="community-composer-prompt">
                     {openRoleSettings
                       ? 'Naka-Reader mode ka ngayon—magpalit ng active role para mag-post.'
                       : isLoggedIn ? 'Reader ka ngayon—gusto mo bang magbahagi?' : "Ano'ng ginagawa mo ngayon? Log in to post."}
                   </button>
                 </div>
-                <p className="mt-3 pl-12 text-xs leading-5 text-muted-foreground">
+                <p className="community-composer-note mt-3">
                   {openRoleSettings
                     ? 'May Writer o Artist badge ka na. Piliin ang active role sa account settings para makapag-post.'
                     : isLoggedIn
@@ -1392,26 +1415,26 @@ export function CommunityView({
               </>
             ) : !composerExpanded ? (
               <>
-                <div className="flex items-center gap-3">
-                  <Avatar role={role === 'artist' ? 'artist' : 'writer'} />
+                <div className="community-composer-row flex items-center gap-3">
+                  {composerAvatar}
                   <button type="button" onClick={focusComposer} className="community-composer-prompt">
                     Ano'ng ginagawa mo ngayon?
                   </button>
                 </div>
-                <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-3">
-                  <button type="button" onClick={focusComposer} className="community-composer-action"><ImagePlus /> Photo</button>
-                  <button type="button" onClick={() => { setPostType('work-in-progress'); focusComposer() }} className="community-composer-action"><PenLine /> Work-in-progress</button>
-                  <button type="button" onClick={() => { setPostType('collaborator'); focusComposer() }} className="community-composer-action"><Handshake /> Find a collaborator</button>
+                <div className="community-composer-actions">
+                  <button type="button" onClick={focusComposer} className="community-composer-action community-composer-action-photo"><ImagePlus /> Photo</button>
+                  <button type="button" onClick={() => { setPostType('work-in-progress'); focusComposer() }} className="community-composer-action community-composer-action-wip"><PenLine /> Work-in-progress</button>
+                  <button type="button" onClick={() => { setPostType('collaborator'); focusComposer() }} className="community-composer-action community-composer-action-collab"><Handshake /> Find a collaborator</button>
                 </div>
               </>
             ) : (
               <form onSubmit={submit}>
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
-                    <Avatar role={role === 'artist' ? 'artist' : 'writer'} />
+                    {composerAvatar}
                     <div className="min-w-0">
                       <p className="truncate text-sm font-bold">Your StoryLines</p>
-                      <span className="community-role">{roleLabel(role === 'artist' ? 'artist' : 'writer')}</span>
+                      <span className={`community-role ${role === 'artist' ? 'community-role-artist' : 'community-role-writer'}`}>{roleLabel(role === 'artist' ? 'artist' : 'writer')}</span>
                     </div>
                   </div>
                   <button type="button" onClick={() => setComposerExpanded(false)} className="community-icon-button" aria-label="Close composer"><X className="size-4" /></button>
@@ -1523,11 +1546,20 @@ export function CommunityView({
           </section>}
 
           {!updatesMode && <nav className="community-feed-tabs" aria-label="Feed filter">
-            {feedTabs.map((tab) => (
-              <button key={tab.id} type="button" aria-current={feedTab === tab.id ? 'page' : undefined} onClick={() => setFeedTab(tab.id)} className={`community-feed-tab ${feedTab === tab.id ? 'community-feed-tab-active' : ''}`}>
-                {tab.label}
-              </button>
-            ))}
+            <div className="community-feed-track" role="tablist" aria-label="Feed filter">
+              {feedTabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={feedTab === tab.id}
+                  onClick={() => setFeedTab(tab.id)}
+                  className={`community-feed-tab ${feedTab === tab.id ? 'community-feed-tab-active' : ''}`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
           </nav>}
 
           {!updatesMode && <div className="md:hidden">{renderAuthorsToFollow()}</div>}
@@ -1540,9 +1572,7 @@ export function CommunityView({
           )}
 
           {!hydrated ? (
-            <div className="flex flex-col gap-3" aria-label="Loading community posts" aria-busy="true">
-              {[0, 1].map((item) => <div key={item} className="community-card h-44 animate-pulse bg-secondary/45" />)}
-            </div>
+            <PostSkeletons count={2} label="Loading community posts" />
           ) : feedTab === 'authors' ? (
             <section className="community-card" aria-label="Search authors">
               <h2 className="font-serif text-xl font-bold">Find an author</h2>
@@ -1572,7 +1602,7 @@ export function CommunityView({
                           <span className="block truncate text-sm font-bold">{author.displayName}</span>
                           <span className="mt-0.5 block truncate text-xs text-muted-foreground">@{author.username}</span>
                         </span>
-                        <span className="community-role">{author.roles.includes('writer') ? 'Writer' : 'Artist'}</span>
+                        <span className={`community-role ${!author.roles.includes('writer') ? 'community-role-artist' : 'community-role-writer'}`}>{author.roles.includes('writer') ? 'Writer' : 'Artist'}</span>
                       </button>
                     </li>
                   ))}
@@ -1584,10 +1614,10 @@ export function CommunityView({
               )}
             </section>
           ) : feedTab === 'following' ? (
-            followingLoading ? <div className="community-card h-44 animate-pulse bg-secondary/45" aria-label="Loading following feed" /> : followingError ? (
+            followingLoading ? <PostSkeletons count={2} label="Loading following feed" /> : followingError ? (
               <div className="community-empty"><p role="alert" className="text-sm text-destructive">{followingError}</p><button type="button" onClick={() => setFollowingReload((version) => version + 1)} className="mt-3 min-h-11 text-sm font-bold text-accent">Try again</button></div>
             ) : (
-              <>{visiblePosts.length ? <div className="flex flex-col gap-3">
+              <>{visiblePosts.length ? <div className="community-post-list flex flex-col gap-4">
                 {visiblePosts.map((post) => (
                   <div id={`post-${post.id}`} key={post.id}>
                     <FeedPost
@@ -1624,7 +1654,7 @@ export function CommunityView({
           ) : (
             <>
             {selectedAuthorId && (
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm">
+              <div className="community-feed-filter flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm">
                 <span>Posts by {authors.find((author) => author.id === selectedAuthorId)?.displayName ?? 'this author'}</span>
                 <button type="button" onClick={() => setSelectedAuthorId(null)} className="inline-flex min-h-10 items-center gap-1 text-xs font-bold text-accent hover:underline">
                   Clear filter <X className="size-3.5" />
@@ -1647,7 +1677,7 @@ export function CommunityView({
               {canPost && <Button type="button" onClick={focusComposer} className="mt-4 min-h-11 rounded-xl bg-accent text-accent-foreground">Start a post</Button>}
             </div>
           ) : (
-            <div className="flex flex-col gap-3">
+            <div className="community-post-list flex flex-col gap-4">
               {(showAll ? visiblePosts : visiblePosts.slice(0, 10)).map((post) => (
                 <div id={`post-${post.id}`} key={post.id}>
                   <FeedPost
@@ -1674,7 +1704,7 @@ export function CommunityView({
                   />
                 </div>
               ))}
-              {visiblePosts.length > 10 && <Button type="button" variant="outline" onClick={() => setShowAll((value) => !value)} className="min-h-11 w-full rounded-xl">{showAll ? 'Show fewer posts' : 'Load more posts'}</Button>}
+              {visiblePosts.length > 10 && <Button type="button" variant="outline" onClick={() => setShowAll((value) => !value)} className="community-load-more min-h-11 w-full rounded-xl">{showAll ? 'Show fewer posts' : 'Load more posts'}</Button>}
             </div>
           )}
             </>
@@ -1682,46 +1712,52 @@ export function CommunityView({
         </section>
 
         <aside className="community-right-sidebar" aria-label="Community information">
-          <Panel>
-            <span className="section-icon"><Sparkles className="size-4" /></span>
-            <h2 className="mt-3 font-serif text-lg font-bold">Community notes</h2>
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">Isang mahinahon at mabait na tambayan para pag-usapan ang mga likha at tumuklas ng susunod mong paborito.</p>
-            <ul className="mt-4 flex flex-col gap-2 border-t border-border pt-4 text-xs leading-5">
+          <Panel className="community-card community-side-card community-notes">
+            <InabelPattern id="community-notes-inabel" className="community-notes-pattern" />
+            <h2>Community notes</h2>
+            <p>Isang mahinahon at mabait na tambayan para pag-usapan ang mga likha at tumuklas ng susunod mong paborito.</p>
+            <ul>
               <li>Mga reading reco</li>
               <li>Updates sa ginagawa mong likha</li>
               <li>Mabait at makabuluhang feedback</li>
             </ul>
-            <a href="/guidelines" className="mt-4 inline-flex min-h-11 items-center text-xs font-bold text-accent hover:underline">Read community guidelines</a>
+            <a href="/guidelines" className="community-side-link">
+              Read community guidelines
+              <ArrowRight aria-hidden="true" />
+            </a>
           </Panel>
 
-          <Panel>
-            <div className="flex items-center gap-2">
+          <Panel className="community-card community-side-card">
+            <div className="flex items-center gap-3">
               <span className="section-icon"><Handshake className="size-4" /></span>
-              <h2 className="font-serif text-lg font-bold">Looking for collaborators</h2>
+              <h2>Looking for collaborators</h2>
             </div>
             {recentCollaborationPosts.length ? (
               <ul className="mt-3 flex flex-col gap-3">
                 {recentCollaborationPosts.map((post) => (
                   <li key={post.id} className="border-t border-border pt-3">
-                    <p className="line-clamp-2 text-xs leading-5">{post.content}</p>
-                    <span className="mt-1 block text-[11px] text-muted-foreground">{(post.lookingFor ?? []).join(', ')}</span>
+                    <p className="line-clamp-2 text-sm leading-5">{post.content}</p>
+                    <span className="mt-1 block text-xs text-muted-foreground">{(post.lookingFor ?? []).join(', ')}</span>
                   </li>
                 ))}
               </ul>
-            ) : <p className="mt-3 text-xs leading-5 text-muted-foreground">Open calls from the feed will show up here.</p>}
-            <button type="button" onClick={() => setFeedTab('collaborators')} className="mt-3 inline-flex min-h-11 items-center text-xs font-bold text-accent hover:underline">Open collaboration board</button>
+            ) : <p className="community-side-text community-dashed-note mt-3">Open calls from the feed will show up here.</p>}
+            <button type="button" onClick={() => setFeedTab('collaborators')} className="community-side-link mt-2">
+              Open collaboration board
+              <ArrowRight aria-hidden="true" />
+            </button>
           </Panel>
 
-          <Panel>
-            <h2 className="font-serif text-lg font-bold">Trending tags</h2>
+          <Panel className="community-card community-side-card">
+            <h2>Trending tags</h2>
             {trendingTags.length ? (
               <div className="mt-3 flex flex-wrap gap-2">
-                {trendingTags.map(({ tag }) => <span className="community-tag community-tag-muted" key={tag}>#{tag}</span>)}
+                {trendingTags.map(({ tag }) => <span className="community-tag" key={tag}>#{tag}</span>)}
               </div>
-            ) : <p className="mt-2 text-xs leading-5 text-muted-foreground">Post tags will trend here as the community grows.</p>}
+            ) : <p className="community-side-text mt-2">Post tags will trend here as the community grows.</p>}
           </Panel>
 
-          {!updatesMode && renderAuthorsToFollow()}
+          {!updatesMode && <div className="hidden md:block">{renderAuthorsToFollow()}</div>}
         </aside>
       </div>
       {canPost && (
